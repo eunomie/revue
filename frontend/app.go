@@ -100,19 +100,19 @@ func (a *App) fetchSummary(ctx app.Context) {
 			if a.visibleFiles[f.Path] && !a.collapsedFiles[f.Path] {
 				path := f.Path
 				a.loading[path] = true
+				ep := a.buildDiffEndpoint(path)
 				ctx.Async(func() {
-					a.fetchDiff(ctx, path)
+					a.fetchDiff(ctx, path, ep)
 				})
 			}
 		}
 	})
 }
 
-// fetchDiff fetches a single file diff from the API.
-func (a *App) fetchDiff(ctx app.Context, path string) {
+// buildDiffEndpoint constructs the API endpoint URL for a file diff.
+// Must be called from the UI goroutine (safe to read a.selectedCommits and a.summary).
+func (a *App) buildDiffEndpoint(path string) string {
 	endpoint := "/api/diff?file=" + url.QueryEscape(path)
-
-	// Add selected commits if not all are selected
 	if a.summary != nil && len(a.selectedCommits) < len(a.summary.Commits) && len(a.selectedCommits) > 0 {
 		var shas []string
 		for sha := range a.selectedCommits {
@@ -120,7 +120,11 @@ func (a *App) fetchDiff(ctx app.Context, path string) {
 		}
 		endpoint += "&commits=" + url.QueryEscape(strings.Join(shas, ","))
 	}
+	return endpoint
+}
 
+// fetchDiff fetches a single file diff from the API.
+func (a *App) fetchDiff(ctx app.Context, path, endpoint string) {
 	body := httpGet(endpoint)
 	if body == "" {
 		ctx.Dispatch(func(ctx app.Context) {
@@ -149,8 +153,10 @@ func (a *App) requestDiff(ctx app.Context, path string) {
 		return
 	}
 	a.loading[path] = true
+	// Build endpoint in the UI goroutine (safe to read a.selectedCommits here)
+	endpoint := a.buildDiffEndpoint(path)
 	ctx.Async(func() {
-		a.fetchDiff(ctx, path)
+		a.fetchDiff(ctx, path, endpoint)
 	})
 }
 
@@ -170,6 +176,7 @@ func (a *App) addComment(filePath string, startLine, endLine int, snippet, body 
 	comment := models.Comment{
 		ID:          fmt.Sprintf("%d", time.Now().UnixNano()),
 		FilePath:    filePath,
+		CommitSHA:   a.summary.HeadSHA,
 		StartLine:   startLine,
 		EndLine:     endLine,
 		LineSnippet: snippet,

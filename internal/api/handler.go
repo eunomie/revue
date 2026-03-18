@@ -3,10 +3,18 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/eunomie/revue/internal/git"
 )
+
+var shaRe = regexp.MustCompile(`^[0-9a-fA-F]{4,40}$`)
+
+func isValidFilePath(p string) bool {
+	return !filepath.IsAbs(p) && !strings.Contains(p, "..")
+}
 
 type Handler struct {
 	repoDir string
@@ -51,6 +59,16 @@ func (h *Handler) HandleDiff(w http.ResponseWriter, r *http.Request) {
 	if commits := r.URL.Query().Get("commits"); commits != "" {
 		commitSHAs = strings.Split(commits, ",")
 	}
+	for _, sha := range commitSHAs {
+		if !shaRe.MatchString(sha) {
+			writeError(w, "invalid commit SHA", http.StatusBadRequest)
+			return
+		}
+	}
+	if !isValidFilePath(filePath) {
+		writeError(w, "invalid file path", http.StatusBadRequest)
+		return
+	}
 	diff, err := git.GetFileDiff(r.Context(), h.repoDir, h.base, filePath, commitSHAs)
 	if err != nil {
 		writeError(w, err.Error(), http.StatusInternalServerError)
@@ -65,6 +83,10 @@ func (h *Handler) HandleFile(w http.ResponseWriter, r *http.Request) {
 	ref := r.URL.Query().Get("ref")
 	if filePath == "" || ref == "" {
 		writeError(w, "path and ref parameters are required", http.StatusBadRequest)
+		return
+	}
+	if !isValidFilePath(filePath) {
+		writeError(w, "invalid file path", http.StatusBadRequest)
 		return
 	}
 	content, err := git.GetFileContent(r.Context(), h.repoDir, filePath, ref)

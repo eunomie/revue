@@ -50,7 +50,11 @@ func GenerateMarkdown(branch, base string, comments []models.Comment) string {
 			if c.EndLine > c.StartLine {
 				lineRef = fmt.Sprintf("Lines %d-%d", c.StartLine, c.EndLine)
 			}
-			sb.WriteString(fmt.Sprintf("### %s (commit %s)\n\n", lineRef, c.CommitSHA[:7]))
+			sha := c.CommitSHA
+			if len(sha) > 7 {
+				sha = sha[:7]
+			}
+			sb.WriteString(fmt.Sprintf("### %s (commit %s)\n\n", lineRef, sha))
 
 			if c.LineSnippet != "" {
 				sb.WriteString("```\n")

@@ -46,7 +46,7 @@ func DetectBase(ctx context.Context, repoDir string) (string, error) {
 		}
 		for _, remote := range remotes {
 			if strings.HasSuffix(remote, "/"+candidate) {
-				return candidate, nil
+				return remote, nil
 			}
 		}
 	}

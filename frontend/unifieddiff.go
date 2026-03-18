@@ -11,10 +11,9 @@ import (
 // UnifiedDiff renders a file diff in unified format.
 type UnifiedDiff struct {
 	app.Compo
-	Hunks         []models.Hunk
-	Comments      []models.Comment
-	FilePath      string
-	SelectedLines map[int]bool // line indices selected for commenting
+	Hunks    []models.Hunk
+	Comments []models.Comment
+	FilePath string
 
 	ActiveCommentLine int // line number where comment form is open (0 = none)
 

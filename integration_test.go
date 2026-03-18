@@ -67,7 +67,9 @@ func TestIntegration_FullWorkflow(t *testing.T) {
 	}
 
 	var summary models.Summary
-	json.Unmarshal(w.Body.Bytes(), &summary)
+	if err := json.Unmarshal(w.Body.Bytes(), &summary); err != nil {
+		t.Fatalf("failed to parse summary: %v", err)
+	}
 
 	if summary.Branch != "feature/auth" {
 		t.Errorf("expected branch feature/auth, got %s", summary.Branch)
@@ -89,7 +91,9 @@ func TestIntegration_FullWorkflow(t *testing.T) {
 	}
 
 	var diff models.DiffFile
-	json.Unmarshal(w.Body.Bytes(), &diff)
+	if err := json.Unmarshal(w.Body.Bytes(), &diff); err != nil {
+		t.Fatalf("failed to parse diff: %v", err)
+	}
 
 	if diff.Path != "src/auth.go" {
 		t.Errorf("expected src/auth.go, got %s", diff.Path)
@@ -108,7 +112,9 @@ func TestIntegration_FullWorkflow(t *testing.T) {
 	}
 
 	var fc models.FileContent
-	json.Unmarshal(w.Body.Bytes(), &fc)
+	if err := json.Unmarshal(w.Body.Bytes(), &fc); err != nil {
+		t.Fatalf("failed to parse file content: %v", err)
+	}
 
 	if fc.Content == "" {
 		t.Error("expected non-empty file content")
