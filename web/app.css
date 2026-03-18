@@ -287,6 +287,9 @@ body {
     border-radius: 4px;
     margin-bottom: 4px;
     font-size: 13px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
 }
 
 .file-diff-header .filename {
@@ -521,4 +524,10 @@ body {
 
 .diff-line:hover .add-comment-btn {
     display: flex;
+}
+
+.review-progress {
+    color: var(--color-add);
+    font-size: 12px;
+    font-weight: bold;
 }

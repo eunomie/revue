@@ -2,6 +2,7 @@ package frontend
 
 import (
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -179,6 +180,47 @@ func (ft *FileTree) Render() app.UI {
 	)
 }
 
+func fileIcon(path string) string {
+	ext := strings.ToLower(filepath.Ext(path))
+	switch ext {
+	case ".go":
+		return "🔵"
+	case ".js", ".mjs", ".cjs":
+		return "🟡"
+	case ".ts", ".tsx":
+		return "🔷"
+	case ".py":
+		return "🐍"
+	case ".rs":
+		return "🦀"
+	case ".rb":
+		return "💎"
+	case ".java", ".kt":
+		return "☕"
+	case ".css", ".scss", ".less":
+		return "🎨"
+	case ".html", ".htm", ".tmpl":
+		return "🌐"
+	case ".json", ".yaml", ".yml", ".toml":
+		return "📋"
+	case ".md", ".txt", ".rst":
+		return "📝"
+	case ".sh", ".bash", ".zsh":
+		return "🔧"
+	case ".sql":
+		return "🗄️"
+	case ".proto":
+		return "📡"
+	case ".dockerfile":
+		return "🐳"
+	default:
+		if strings.HasSuffix(path, "Dockerfile") || strings.HasSuffix(path, "Makefile") {
+			return "🔧"
+		}
+		return "📄"
+	}
+}
+
 func (ft *FileTree) renderNode(node *TreeNode, depth int) app.UI {
 	// Apply filter
 	if ft.Filter != "" {
@@ -226,6 +268,7 @@ func (ft *FileTree) renderNode(node *TreeNode, depth int) app.UI {
 				}
 			}),
 			app.Span().Class("file-status", statusClass(file.Status)).Text(file.Status),
+			app.Span().Style("margin-right", "4px").Text(fileIcon(node.Path)),
 			app.Span().
 				Style("cursor", "pointer").
 				Text(node.Name).

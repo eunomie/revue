@@ -43,16 +43,21 @@ func (s CodeFontSize) CSS() string {
 // Toolbar is the top toolbar component.
 type Toolbar struct {
 	app.Compo
-	Branch       string
-	Base         string
-	DiffMode     DiffMode
-	Theme        string
-	CodeFontSize CodeFontSize
+	Branch        string
+	Base          string
+	DiffMode      DiffMode
+	Theme         string
+	CodeFontSize  CodeFontSize
+	ReviewedCount int
+	TotalCount    int
 
-	OnDiffModeChange  func(DiffMode)
-	OnThemeToggle     func()
-	OnExport          func()
-	OnFontSizeChange  func(CodeFontSize)
+	OnDiffModeChange    func(DiffMode)
+	OnThemeToggle       func()
+	OnExport            func()
+	OnFontSizeChange    func(CodeFontSize)
+	OnCollapseAll       func()
+	OnExpandAll         func()
+	OnJumpNextUnreviewed func()
 }
 
 func (t *Toolbar) Render() app.UI {
@@ -68,6 +73,7 @@ func (t *Toolbar) Render() app.UI {
 				app.Text("base: "),
 				app.Strong().Text(t.Base),
 			),
+			app.Span().Class("review-progress").Text(fmt.Sprintf("%d/%d reviewed", t.ReviewedCount, t.TotalCount)),
 		),
 		// Right: controls
 		app.Div().Class("toolbar-right").Body(
@@ -85,6 +91,31 @@ func (t *Toolbar) Render() app.UI {
 				OnClick(func(ctx app.Context, e app.Event) {
 					if t.OnDiffModeChange != nil {
 						t.OnDiffModeChange(DiffModeSplit)
+					}
+				}),
+			app.Span().Class("toolbar-separator").Text("|"),
+			app.Button().
+				Class("toolbar-btn").
+				Text("Collapse all").
+				OnClick(func(ctx app.Context, e app.Event) {
+					if t.OnCollapseAll != nil {
+						t.OnCollapseAll()
+					}
+				}),
+			app.Button().
+				Class("toolbar-btn").
+				Text("Expand all").
+				OnClick(func(ctx app.Context, e app.Event) {
+					if t.OnExpandAll != nil {
+						t.OnExpandAll()
+					}
+				}),
+			app.Button().
+				Class("toolbar-btn").
+				Text("Next unreviewed").
+				OnClick(func(ctx app.Context, e app.Event) {
+					if t.OnJumpNextUnreviewed != nil {
+						t.OnJumpNextUnreviewed()
 					}
 				}),
 			// Font size selector

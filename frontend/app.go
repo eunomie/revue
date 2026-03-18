@@ -250,14 +250,24 @@ func (a *App) Render() app.UI {
 		}
 	}
 
+	// Compute reviewed count
+	reviewedCount := 0
+	for _, f := range a.summary.Files {
+		if a.reviewedFiles[f.Path] {
+			reviewedCount++
+		}
+	}
+
 	return app.Div().Class("revue-app").Body(
 		// Toolbar
 		&Toolbar{
-			Branch:       a.summary.Branch,
-			Base:         a.summary.Base,
-			DiffMode:     a.diffMode,
-			Theme:        a.theme,
-			CodeFontSize: a.codeFontSize,
+			Branch:        a.summary.Branch,
+			Base:          a.summary.Base,
+			DiffMode:      a.diffMode,
+			Theme:         a.theme,
+			CodeFontSize:  a.codeFontSize,
+			ReviewedCount: reviewedCount,
+			TotalCount:    len(a.summary.Files),
 			OnDiffModeChange: func(mode DiffMode) {
 				a.diffMode = mode
 			},
@@ -271,6 +281,29 @@ func (a *App) Render() app.UI {
 			OnExport: func() {
 				md := GenerateMarkdown(a.summary.Branch, a.summary.Base, a.comments)
 				downloadText("review.md", md)
+			},
+			OnCollapseAll: func() {
+				for _, f := range a.summary.Files {
+					a.collapsedFiles[f.Path] = true
+				}
+				SaveCollapsedFiles(a.summary.RepoPath, a.summary.Branch, a.collapsedFiles)
+			},
+			OnExpandAll: func() {
+				for _, f := range a.summary.Files {
+					a.collapsedFiles[f.Path] = false
+				}
+				SaveCollapsedFiles(a.summary.RepoPath, a.summary.Branch, a.collapsedFiles)
+			},
+			OnJumpNextUnreviewed: func() {
+				for _, f := range a.summary.Files {
+					if a.visibleFiles[f.Path] && !a.reviewedFiles[f.Path] {
+						el := app.Window().Get("document").Call("getElementById", "file-"+f.Path)
+						if !el.IsNull() && !el.IsUndefined() {
+							el.Call("scrollIntoView", map[string]interface{}{"behavior": "smooth", "block": "start"})
+						}
+						break
+					}
+				}
 			},
 		},
 		// Main body
