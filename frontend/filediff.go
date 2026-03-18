@@ -20,6 +20,7 @@ type FileDiffView struct {
 	HeadName  string
 	Loading   bool
 	Comments  []models.Comment
+	SearchQuery string
 
 	ActiveCommentLine int
 
@@ -104,6 +105,7 @@ func (fd *FileDiffView) renderDiff() app.UI {
 			BaseName:          fd.BaseName,
 			HeadName:          fd.HeadName,
 			FilePath:          fd.FileStat.Path,
+			SearchQuery:       fd.SearchQuery,
 			ActiveCommentLine: fd.ActiveCommentLine,
 			OnLineClick: func(lineIdx int) {
 				if fd.OnLineClick != nil {
@@ -125,6 +127,7 @@ func (fd *FileDiffView) renderDiff() app.UI {
 		return &UnifiedDiff{
 			Hunks:             fd.Diff.Hunks,
 			FilePath:          fd.FileStat.Path,
+			SearchQuery:       fd.SearchQuery,
 			ActiveCommentLine: fd.ActiveCommentLine,
 			OnLineClick: func(lineIdx int) {
 				if fd.OnLineClick != nil {

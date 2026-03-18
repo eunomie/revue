@@ -2,6 +2,7 @@ package frontend
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/maxence-charriere/go-app/v10/pkg/app"
 
@@ -15,6 +16,7 @@ type SideBySideDiff struct {
 	BaseName string
 	HeadName string
 	FilePath string
+	SearchQuery string
 
 	ActiveCommentLine int
 	OnLineClick       func(lineIdx int)
@@ -163,7 +165,7 @@ func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string, pairId
 
 	children := []app.UI{
 		app.Span().Class("diff-line-num").Text(num),
-		app.Span().Class("diff-line-content").Text(line.Content),
+		sbs.renderLineContent(line.Content),
 	}
 
 	// Add comment button — show on right side, or left side for delete-only pairs
@@ -183,4 +185,33 @@ func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string, pairId
 	}
 
 	return app.Div().Class(lineClass).Body(children...)
+}
+
+func (sbs *SideBySideDiff) renderLineContent(text string) app.UI {
+	if sbs.SearchQuery == "" {
+		return app.Span().Class("diff-line-content").Text(text)
+	}
+	lower := strings.ToLower(text)
+	query := strings.ToLower(sbs.SearchQuery)
+	if !strings.Contains(lower, query) {
+		return app.Span().Class("diff-line-content").Text(text)
+	}
+
+	var parts []app.UI
+	remaining := text
+	for {
+		idx := strings.Index(strings.ToLower(remaining), query)
+		if idx < 0 {
+			if remaining != "" {
+				parts = append(parts, app.Text(remaining))
+			}
+			break
+		}
+		if idx > 0 {
+			parts = append(parts, app.Text(remaining[:idx]))
+		}
+		parts = append(parts, app.Span().Class("search-highlight").Text(remaining[idx:idx+len(sbs.SearchQuery)]))
+		remaining = remaining[idx+len(sbs.SearchQuery):]
+	}
+	return app.Span().Class("diff-line-content").Body(parts...)
 }

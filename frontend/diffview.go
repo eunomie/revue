@@ -19,6 +19,7 @@ type DiffView struct {
 	BaseName  string
 	HeadName  string
 	Comments  []models.Comment
+	SearchQuery string
 
 	ActiveCommentFile string
 	ActiveCommentLine int
@@ -64,6 +65,7 @@ func (dv *DiffView) Render() app.UI {
 				HeadName:          dv.HeadName,
 				Loading:           dv.Loading[f.Path],
 				Comments:          fileComments,
+				SearchQuery:       dv.SearchQuery,
 				ActiveCommentLine: activeCommentLine,
 				OnToggleCollapse:  dv.OnToggleCollapse,
 				OnToggleReviewed:  dv.OnToggleReviewed,
