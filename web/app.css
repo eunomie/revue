@@ -297,6 +297,7 @@ body {
     font-family: "JetBrains Mono", "Fira Code", "SF Mono", "Menlo", monospace;
     font-size: 12px;
     line-height: 1.6;
+    overflow-x: auto;
 }
 
 .diff-hunk-header {
@@ -309,6 +310,7 @@ body {
     display: flex;
     white-space: pre;
     position: relative;
+    min-width: fit-content;
 }
 
 .diff-line-num {
@@ -319,6 +321,10 @@ body {
     user-select: none;
     flex-shrink: 0;
     font-size: 11px;
+    position: sticky;
+    left: 0;
+    background: inherit;
+    z-index: 1;
 }
 
 .diff-line-content {
@@ -331,6 +337,10 @@ body {
     border-left: 3px solid var(--color-add);
 }
 
+.diff-line.add .diff-line-num {
+    background: var(--bg-add);
+}
+
 .diff-line.add .diff-line-content {
     color: var(--color-add);
 }
@@ -340,12 +350,20 @@ body {
     border-left: 3px solid var(--color-del);
 }
 
+.diff-line.del .diff-line-num {
+    background: var(--bg-del);
+}
+
 .diff-line.del .diff-line-content {
     color: var(--color-del);
 }
 
 .diff-line.context {
     border-left: 3px solid transparent;
+}
+
+.diff-line.context .diff-line-num {
+    background: var(--bg-editor);
 }
 
 /* Side-by-side */
