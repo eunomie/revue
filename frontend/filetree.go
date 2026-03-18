@@ -68,6 +68,35 @@ func sortTree(node *TreeNode) {
 	}
 }
 
+// SortFilesAsTree returns files sorted in tree order (dirs-first, alphabetical at each level).
+func SortFilesAsTree(files []models.FileStat) []models.FileStat {
+	tree := buildTree(files)
+	fileMap := make(map[string]models.FileStat, len(files))
+	for _, f := range files {
+		fileMap[f.Path] = f
+	}
+	paths := collectLeafPaths(tree)
+	sorted := make([]models.FileStat, 0, len(paths))
+	for _, p := range paths {
+		if f, ok := fileMap[p]; ok {
+			sorted = append(sorted, f)
+		}
+	}
+	return sorted
+}
+
+func collectLeafPaths(nodes []*TreeNode) []string {
+	var paths []string
+	for _, n := range nodes {
+		if n.IsDir {
+			paths = append(paths, collectLeafPaths(n.Children)...)
+		} else {
+			paths = append(paths, n.Path)
+		}
+	}
+	return paths
+}
+
 // checkState returns "all", "none", or "mixed" for a directory.
 func checkState(node *TreeNode, visible map[string]bool) string {
 	if !node.IsDir {

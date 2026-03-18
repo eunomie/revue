@@ -1,8 +1,6 @@
 package frontend
 
 import (
-	"sort"
-
 	"github.com/maxence-charriere/go-app/v10/pkg/app"
 
 	"github.com/eunomie/revue/internal/models"
@@ -33,12 +31,8 @@ type DiffView struct {
 }
 
 func (dv *DiffView) Render() app.UI {
-	// Sort files by path for consistent ordering
-	sortedFiles := make([]models.FileStat, len(dv.Files))
-	copy(sortedFiles, dv.Files)
-	sort.Slice(sortedFiles, func(i, j int) bool {
-		return sortedFiles[i].Path < sortedFiles[j].Path
-	})
+	// Sort files in tree order (dirs-first, alphabetical) to match the sidebar
+	sortedFiles := SortFilesAsTree(dv.Files)
 
 	return app.Div().Class("diff-area").Body(
 		app.Range(sortedFiles).Slice(func(i int) app.UI {
