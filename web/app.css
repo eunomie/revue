@@ -1,0 +1,452 @@
+/* Theme: Solarized Light (default) */
+:root,
+[data-theme="light"] {
+    --bg-editor: #fdf6e3;
+    --bg-sidebar: #eee8d5;
+    --bg-panel: #e8e1cb;
+    --text-primary: #657b83;
+    --text-secondary: #93a1a1;
+    --text-emphasis: #586e75;
+    --color-add: #859900;
+    --color-del: #dc322f;
+    --color-link: #268bd2;
+    --bg-add: rgba(133, 153, 0, 0.08);
+    --bg-del: rgba(220, 50, 47, 0.08);
+    --border: #d3cbb7;
+    --bg-hover: rgba(0, 0, 0, 0.04);
+    --bg-selected: rgba(38, 139, 210, 0.08);
+    --bg-comment: #e8e1cb;
+    --color-comment-border: #268bd2;
+    --bg-input: #fdf6e3;
+}
+
+/* Theme: Darcula */
+[data-theme="dark"] {
+    --bg-editor: #2b2b2b;
+    --bg-sidebar: #313335;
+    --bg-panel: #3c3f41;
+    --text-primary: #a9b7c6;
+    --text-secondary: #666666;
+    --text-emphasis: #a9b7c6;
+    --color-add: #6a8759;
+    --color-del: #cc7832;
+    --color-link: #6897bb;
+    --bg-add: rgba(42, 82, 42, 0.3);
+    --bg-del: rgba(120, 40, 40, 0.3);
+    --border: #4e5254;
+    --bg-hover: rgba(255, 255, 255, 0.04);
+    --bg-selected: rgba(104, 151, 187, 0.15);
+    --bg-comment: #344038;
+    --color-comment-border: #6897bb;
+    --bg-input: #2b2b2b;
+}
+
+/* Follow system preference when no explicit theme is set */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        --bg-editor: #2b2b2b;
+        --bg-sidebar: #313335;
+        --bg-panel: #3c3f41;
+        --text-primary: #a9b7c6;
+        --text-secondary: #666666;
+        --text-emphasis: #a9b7c6;
+        --color-add: #6a8759;
+        --color-del: #cc7832;
+        --color-link: #6897bb;
+        --bg-add: rgba(42, 82, 42, 0.3);
+        --bg-del: rgba(120, 40, 40, 0.3);
+        --border: #4e5254;
+        --bg-hover: rgba(255, 255, 255, 0.04);
+        --bg-selected: rgba(104, 151, 187, 0.15);
+        --bg-comment: #344038;
+        --color-comment-border: #6897bb;
+        --bg-input: #2b2b2b;
+    }
+}
+
+/* Base layout */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg-editor);
+    color: var(--text-primary);
+}
+
+.revue-app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+/* Toolbar */
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+}
+
+.toolbar-left, .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.toolbar-btn {
+    background: var(--bg-sidebar);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    padding: 3px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.toolbar-btn:hover {
+    background: var(--bg-hover);
+}
+
+.toolbar-btn.active {
+    background: var(--bg-selected);
+    border-color: var(--color-link);
+}
+
+/* Main body: sidebar + diff area */
+.main-body {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+}
+
+/* Sidebar */
+.sidebar {
+    width: 260px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+    transition: width 0.2s ease;
+}
+
+.sidebar.collapsed {
+    width: 40px;
+}
+
+.sidebar-section {
+    padding: 8px;
+}
+
+.sidebar-section-title {
+    font-weight: bold;
+    font-size: 12px;
+    color: var(--text-emphasis);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* Filter input */
+.filter-input {
+    width: 100%;
+    padding: 4px 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-primary);
+    font-size: 12px;
+    margin-bottom: 8px;
+}
+
+.filter-input::placeholder {
+    color: var(--text-secondary);
+}
+
+/* File tree */
+.file-tree-item {
+    display: flex;
+    align-items: center;
+    padding: 2px 4px;
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 3px;
+    gap: 4px;
+}
+
+.file-tree-item:hover {
+    background: var(--bg-hover);
+}
+
+.file-tree-item.selected {
+    background: var(--bg-selected);
+}
+
+.file-status {
+    font-weight: bold;
+    width: 14px;
+    text-align: center;
+}
+
+.file-status.added { color: var(--color-add); }
+.file-status.deleted { color: var(--color-del); }
+.file-status.modified { color: var(--color-add); }
+.file-status.renamed { color: var(--color-link); }
+
+.file-stats {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.file-reviewed {
+    color: var(--color-add);
+    font-size: 11px;
+}
+
+/* Commit list */
+.commit-item {
+    padding: 4px 6px;
+    font-size: 11px;
+    border-radius: 3px;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.commit-item:hover {
+    background: var(--bg-hover);
+}
+
+.commit-sha {
+    color: var(--color-link);
+    font-family: monospace;
+    font-size: 11px;
+    flex-shrink: 0;
+}
+
+.commit-message {
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Diff area */
+.diff-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    background: var(--bg-editor);
+}
+
+/* File diff block */
+.file-diff {
+    margin-bottom: 16px;
+}
+
+.file-diff-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    background: var(--bg-panel);
+    border-radius: 4px;
+    margin-bottom: 4px;
+    font-size: 13px;
+}
+
+.file-diff-header .filename {
+    font-weight: bold;
+    color: var(--text-emphasis);
+}
+
+.file-diff-actions {
+    display: flex;
+    gap: 6px;
+}
+
+/* Diff content */
+.diff-content {
+    font-family: "JetBrains Mono", "Fira Code", "SF Mono", "Menlo", monospace;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.diff-hunk-header {
+    color: var(--text-secondary);
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+.diff-line {
+    display: flex;
+    white-space: pre;
+}
+
+.diff-line-num {
+    width: 50px;
+    text-align: right;
+    padding-right: 8px;
+    color: var(--text-secondary);
+    user-select: none;
+    flex-shrink: 0;
+    font-size: 11px;
+}
+
+.diff-line-content {
+    flex: 1;
+    padding: 0 8px;
+}
+
+.diff-line.add {
+    background: var(--bg-add);
+    border-left: 3px solid var(--color-add);
+}
+
+.diff-line.add .diff-line-content {
+    color: var(--color-add);
+}
+
+.diff-line.del {
+    background: var(--bg-del);
+    border-left: 3px solid var(--color-del);
+}
+
+.diff-line.del .diff-line-content {
+    color: var(--color-del);
+}
+
+.diff-line.context {
+    border-left: 3px solid transparent;
+}
+
+/* Side-by-side */
+.side-by-side {
+    display: flex;
+}
+
+.side-by-side .side {
+    flex: 1;
+    overflow-x: auto;
+}
+
+.side-by-side .side:first-child {
+    border-right: 1px solid var(--border);
+}
+
+.side-label {
+    color: var(--color-link);
+    font-size: 11px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Comments */
+.comment-inline {
+    margin: 4px 0 4px 24px;
+    padding: 8px;
+    background: var(--bg-comment);
+    border-left: 3px solid var(--color-comment-border);
+    border-radius: 4px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+}
+
+.comment-header {
+    color: var(--color-link);
+    font-size: 11px;
+    margin-bottom: 4px;
+}
+
+.comment-body {
+    color: var(--text-primary);
+}
+
+.comment-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.comment-resolved-icon {
+    cursor: pointer;
+    color: var(--color-add);
+    font-size: 12px;
+}
+
+.comment-textarea {
+    width: 100%;
+    min-height: 60px;
+    padding: 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    resize: vertical;
+}
+
+/* Outdated comments section */
+.outdated-section {
+    margin: 8px 0;
+    padding: 8px;
+    background: var(--bg-panel);
+    border-radius: 4px;
+    opacity: 0.8;
+}
+
+.outdated-header {
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* Expand control */
+.expand-control {
+    color: var(--color-link);
+    font-size: 11px;
+    padding: 2px 8px;
+    cursor: pointer;
+}
+
+.expand-control:hover {
+    text-decoration: underline;
+}
+
+/* Checkbox / tri-state */
+.tree-checkbox {
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+    accent-color: var(--color-link);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-editor);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
