@@ -1,0 +1,82 @@
+package git
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
+
+func setupRepoWithFiles(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+
+	cmds := [][]string{
+		{"git", "init", "-b", "main", "."},
+	}
+	for _, args := range cmds {
+		cmd := exec.Command(args[0], args[1:]...)
+		cmd.Dir = dir
+		cmd.Env = append(cmd.Environ(),
+			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@test.com",
+			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@test.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("setup cmd %v failed: %v\n%s", args, err, out)
+		}
+	}
+
+	// Create a file and commit on main
+	os.WriteFile(filepath.Join(dir, "existing.go"), []byte("package main\n"), 0644)
+	gitRun(t, dir, "add", ".")
+	gitRun(t, dir, "commit", "-m", "init with file")
+
+	// Create feature branch with changes
+	gitRun(t, dir, "checkout", "-b", "feature")
+	os.WriteFile(filepath.Join(dir, "new.go"), []byte("package main\n\nfunc New() {}\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "existing.go"), []byte("package main\n\nfunc Existing() {}\n"), 0644)
+	gitRun(t, dir, "add", ".")
+	gitRun(t, dir, "commit", "-m", "add and modify files")
+
+	return dir
+}
+
+func gitRun(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Environ(),
+		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@test.com",
+		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@test.com",
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v failed: %v\n%s", args, err, out)
+	}
+}
+
+func TestListFileStats(t *testing.T) {
+	dir := setupRepoWithFiles(t)
+	stats, err := ListFileStats(context.Background(), dir, "main")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(stats) != 2 {
+		t.Fatalf("expected 2 files, got %d", len(stats))
+	}
+
+	// Check we have both files
+	paths := map[string]bool{}
+	for _, s := range stats {
+		paths[s.Path] = true
+		if s.Path == "new.go" && s.Status != "A" {
+			t.Errorf("expected new.go to be Added, got %s", s.Status)
+		}
+		if s.Path == "existing.go" && s.Status != "M" {
+			t.Errorf("expected existing.go to be Modified, got %s", s.Status)
+		}
+	}
+	if !paths["new.go"] || !paths["existing.go"] {
+		t.Errorf("missing expected files: %v", paths)
+	}
+}
