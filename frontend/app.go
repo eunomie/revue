@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/maxence-charriere/go-app/v10/pkg/app"
 
@@ -17,21 +18,24 @@ import (
 type App struct {
 	app.Compo
 
-	summary          *models.Summary
-	theme            string
-	diffMode         DiffMode
-	sidebarCollapsed bool
-	fileFilter       string
-	visibleFiles     map[string]bool
-	collapsedFiles   map[string]bool
-	reviewedFiles    map[string]bool
-	selectedCommits  map[string]bool
-	diffs            map[string]*models.DiffFile
-	fullFiles        map[string]*models.FileContent
-	viewModes        map[string]string
-	loading          map[string]bool
-	comments         []models.Comment
-	err              string
+	summary            *models.Summary
+	theme              string
+	diffMode           DiffMode
+	sidebarCollapsed   bool
+	fileFilter         string
+	visibleFiles       map[string]bool
+	collapsedFiles     map[string]bool
+	reviewedFiles      map[string]bool
+	selectedCommits    map[string]bool
+	diffs              map[string]*models.DiffFile
+	fullFiles          map[string]*models.FileContent
+	viewModes          map[string]string
+	loading            map[string]bool
+	comments           []models.Comment
+	commentFormFile    string
+	commentFormLine    int
+	commentFormSnippet string
+	err                string
 }
 
 // OnMount initializes the app state and triggers the initial data fetch.
@@ -185,6 +189,36 @@ func (a *App) requestFile(ctx app.Context, path, ref string) {
 	})
 }
 
+// reloadVisibleDiffs clears cached diffs and re-fetches visible, non-collapsed files.
+func (a *App) reloadVisibleDiffs(ctx app.Context) {
+	a.diffs = make(map[string]*models.DiffFile)
+	a.loading = make(map[string]bool)
+	for _, f := range a.summary.Files {
+		if a.visibleFiles[f.Path] && !a.collapsedFiles[f.Path] {
+			a.requestDiff(ctx, f.Path)
+		}
+	}
+}
+
+// addComment creates a new comment and saves to localStorage.
+func (a *App) addComment(filePath string, startLine, endLine int, snippet, body string) {
+	comment := models.Comment{
+		ID:          fmt.Sprintf("%d", time.Now().UnixNano()),
+		FilePath:    filePath,
+		StartLine:   startLine,
+		EndLine:     endLine,
+		LineSnippet: snippet,
+		Body:        body,
+		CreatedAt:   time.Now().Unix(),
+		UpdatedAt:   time.Now().Unix(),
+	}
+	a.comments = append(a.comments, comment)
+	SaveComments(a.summary.RepoPath, a.summary.Branch, a.comments)
+	// Clear comment form
+	a.commentFormFile = ""
+	a.commentFormLine = 0
+}
+
 // httpGet uses Go's standard net/http which works in WASM (uses fetch under the hood).
 // Must be called inside ctx.Async goroutines only.
 func httpGet(reqURL string) string {
@@ -251,6 +285,10 @@ func (a *App) Render() app.UI {
 			Theme:    a.theme,
 			OnDiffModeChange: func(mode DiffMode) {
 				a.diffMode = mode
+				// Reset all view modes back to diff when switching diff display mode
+				for path := range a.viewModes {
+					a.viewModes[path] = "diff"
+				}
 			},
 			OnThemeToggle: func() {
 				a.theme = toggleTheme(a.theme)
@@ -291,20 +329,23 @@ func (a *App) Render() app.UI {
 					&CommitList{
 						Commits:  a.summary.Commits,
 						Selected: a.selectedCommits,
-						OnToggleCommit: func(sha string) {
+						OnToggleCommit: func(ctx app.Context, sha string) {
 							if a.selectedCommits[sha] {
 								delete(a.selectedCommits, sha)
 							} else {
 								a.selectedCommits[sha] = true
 							}
+							a.reloadVisibleDiffs(ctx)
 						},
-						OnSelectAll: func() {
+						OnSelectAll: func(ctx app.Context) {
 							for _, c := range a.summary.Commits {
 								a.selectedCommits[c.SHA] = true
 							}
+							a.reloadVisibleDiffs(ctx)
 						},
-						OnDeselectAll: func() {
+						OnDeselectAll: func(ctx app.Context) {
 							a.selectedCommits = make(map[string]bool)
+							a.reloadVisibleDiffs(ctx)
 						},
 					},
 				},
@@ -345,6 +386,20 @@ func (a *App) Render() app.UI {
 				OnRequestFile: func(ctx app.Context, path, ref string) {
 					a.requestFile(ctx, path, ref)
 				},
+				OnLineClick: func(filePath string, lineNum int, snippet string) {
+					a.commentFormFile = filePath
+					a.commentFormLine = lineNum
+					a.commentFormSnippet = snippet
+				},
+				OnAddComment: func(filePath string, startLine, endLine int, snippet, body string) {
+					a.addComment(filePath, startLine, endLine, snippet, body)
+				},
+				OnCancelComment: func() {
+					a.commentFormFile = ""
+					a.commentFormLine = 0
+				},
+				ActiveCommentFile: a.commentFormFile,
+				ActiveCommentLine: a.commentFormLine,
 			},
 		),
 	)

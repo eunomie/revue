@@ -23,10 +23,15 @@ type FileDiffView struct {
 	Loading   bool
 	Comments  []models.Comment
 
+	ActiveCommentLine int
+
 	OnToggleCollapse func(ctx app.Context, path string)
 	OnToggleReviewed func(ctx app.Context, path string)
 	OnRequestDiff    func(ctx app.Context, path string)
 	OnRequestFile    func(ctx app.Context, path, ref string)
+	OnLineClick      func(filePath string, lineNum int, snippet string)
+	OnAddComment     func(filePath string, startLine, endLine int, snippet, body string)
+	OnCancelComment  func()
 }
 
 func (fd *FileDiffView) Render() app.UI {
@@ -45,13 +50,13 @@ func (fd *FileDiffView) Render() app.UI {
 				}).
 				Body(
 					app.Span().Body(
-						app.Text("▶ "),
+						app.Text("\u25b6 "),
 						app.Span().Class("filename").Text(fd.FileStat.Path),
 						app.Text(" "),
 						app.Span().Class("file-stats").Text(statsText),
 					),
 					app.If(fd.Reviewed, func() app.UI {
-						return app.Span().Class("file-reviewed").Text("✓ Reviewed")
+						return app.Span().Class("file-reviewed").Text("\u2713 Reviewed")
 					}),
 				),
 		)
@@ -63,7 +68,7 @@ func (fd *FileDiffView) Render() app.UI {
 			app.Span().Body(
 				app.Span().
 					Style("cursor", "pointer").
-					Text("▼ ").
+					Text("\u25bc ").
 					OnClick(func(ctx app.Context, e app.Event) {
 						if fd.OnToggleCollapse != nil {
 							fd.OnToggleCollapse(ctx, fd.FileStat.Path)
@@ -76,6 +81,12 @@ func (fd *FileDiffView) Render() app.UI {
 				app.Span().Style("color", "var(--color-del)").Text(fmt.Sprintf("-%d", fd.FileStat.Deletions)),
 			),
 			app.Div().Class("file-diff-actions").Body(
+				app.Button().Class("toolbar-btn").Text("Diff").
+					OnClick(func(ctx app.Context, e app.Event) {
+						if fd.OnRequestDiff != nil {
+							fd.OnRequestDiff(ctx, fd.FileStat.Path)
+						}
+					}),
 				app.Button().Class("toolbar-btn").Text("Full file").
 					OnClick(func(ctx app.Context, e app.Event) {
 						if fd.OnRequestFile != nil {
@@ -85,13 +96,13 @@ func (fd *FileDiffView) Render() app.UI {
 				app.Button().Class("toolbar-btn").Text("Base").
 					OnClick(func(ctx app.Context, e app.Event) {
 						if fd.OnRequestFile != nil {
-							fd.OnRequestFile(ctx, fd.FileStat.Path, "base")
+							fd.OnRequestFile(ctx, fd.FileStat.Path, fd.BaseName)
 						}
 					}),
 				app.Button().Class("toolbar-btn").Text("Head").
 					OnClick(func(ctx app.Context, e app.Event) {
 						if fd.OnRequestFile != nil {
-							fd.OnRequestFile(ctx, fd.FileStat.Path, "head")
+							fd.OnRequestFile(ctx, fd.FileStat.Path, "HEAD")
 						}
 					}),
 				app.Button().
@@ -107,11 +118,9 @@ func (fd *FileDiffView) Render() app.UI {
 		// Content
 		app.If(fd.Loading, func() app.UI {
 			return app.P().Style("padding", "12px").Text("Loading diff...")
-		}),
-		app.If(fd.Diff != nil && fd.ViewMode == "diff", func() app.UI {
+		}).ElseIf(fd.ViewMode == "diff" && fd.Diff != nil, func() app.UI {
 			return fd.renderDiff()
-		}),
-		app.If(fd.FullFile != nil && fd.ViewMode != "diff", func() app.UI {
+		}).ElseIf(fd.ViewMode != "diff" && fd.FullFile != nil, func() app.UI {
 			return fd.renderFullFile()
 		}),
 	)
@@ -127,8 +136,24 @@ func (fd *FileDiffView) renderDiff() app.UI {
 		}
 	default:
 		return &UnifiedDiff{
-			Hunks:    fd.Diff.Hunks,
-			FilePath: fd.FileStat.Path,
+			Hunks:             fd.Diff.Hunks,
+			FilePath:          fd.FileStat.Path,
+			ActiveCommentLine: fd.ActiveCommentLine,
+			OnLineClick: func(lineIdx int) {
+				if fd.OnLineClick != nil {
+					fd.OnLineClick(fd.FileStat.Path, lineIdx, "")
+				}
+			},
+			OnAddComment: func(startLine, endLine int, snippet, body string) {
+				if fd.OnAddComment != nil {
+					fd.OnAddComment(fd.FileStat.Path, startLine, endLine, snippet, body)
+				}
+			},
+			OnCancelComment: func() {
+				if fd.OnCancelComment != nil {
+					fd.OnCancelComment()
+				}
+			},
 		}
 	}
 }
@@ -146,7 +171,7 @@ func (fd *FileDiffView) renderFullFile() app.UI {
 
 func reviewedText(reviewed bool) string {
 	if reviewed {
-		return "✓ Reviewed"
+		return "\u2713 Reviewed"
 	}
 	return "Mark reviewed"
 }

@@ -14,9 +14,9 @@ type CommitList struct {
 	Commits  []models.Commit
 	Selected map[string]bool // SHA -> selected
 
-	OnToggleCommit func(sha string)
-	OnSelectAll    func()
-	OnDeselectAll  func()
+	OnToggleCommit func(ctx app.Context, sha string)
+	OnSelectAll    func(ctx app.Context)
+	OnDeselectAll  func(ctx app.Context)
 }
 
 func (cl *CommitList) Render() app.UI {
@@ -38,7 +38,7 @@ func (cl *CommitList) Render() app.UI {
 				Disabled(allSelected).
 				OnClick(func(ctx app.Context, e app.Event) {
 					if cl.OnSelectAll != nil {
-						cl.OnSelectAll()
+						cl.OnSelectAll(ctx)
 					}
 				}),
 			app.Button().
@@ -47,7 +47,7 @@ func (cl *CommitList) Render() app.UI {
 				Disabled(noneSelected).
 				OnClick(func(ctx app.Context, e app.Event) {
 					if cl.OnDeselectAll != nil {
-						cl.OnDeselectAll()
+						cl.OnDeselectAll(ctx)
 					}
 				}),
 		),
@@ -61,7 +61,7 @@ func (cl *CommitList) Render() app.UI {
 						Checked(cl.Selected[c.SHA]).
 						OnClick(func(ctx app.Context, e app.Event) {
 							if cl.OnToggleCommit != nil {
-								cl.OnToggleCommit(c.SHA)
+								cl.OnToggleCommit(ctx, c.SHA)
 							}
 						}),
 					app.Span().Class("commit-sha").Text(c.Short),
