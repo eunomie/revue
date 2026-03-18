@@ -115,6 +115,13 @@ body {
     font-size: 12px;
 }
 
+.toolbar-btn.font-size-btn {
+    padding: 3px 7px;
+    min-width: 26px;
+    text-align: center;
+    font-weight: bold;
+}
+
 .toolbar-btn:hover {
     background: var(--bg-hover);
 }
@@ -295,7 +302,7 @@ body {
 /* Diff content */
 .diff-content {
     font-family: "JetBrains Mono", "Fira Code", "SF Mono", "Menlo", monospace;
-    font-size: 12px;
+    font-size: var(--code-font-size, 12px);
     line-height: 1.6;
     overflow-x: auto;
 }
@@ -303,7 +310,7 @@ body {
 .diff-hunk-header {
     color: var(--text-secondary);
     padding: 2px 8px;
-    font-size: 11px;
+    font-size: calc(var(--code-font-size, 12px) - 1px);
 }
 
 .diff-line {
@@ -320,7 +327,7 @@ body {
     color: var(--text-secondary);
     user-select: none;
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: calc(var(--code-font-size, 12px) - 1px);
     position: sticky;
     left: 0;
     background: inherit;

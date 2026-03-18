@@ -32,6 +32,11 @@ func isDarkSystem() bool {
 	return mq.Get("matches").Bool()
 }
 
+// applyCodeFontSize sets the --code-font-size CSS custom property on the root element.
+func applyCodeFontSize(size CodeFontSize) {
+	app.Window().Get("document").Get("documentElement").Get("style").Call("setProperty", "--code-font-size", size.CSS())
+}
+
 // toggleTheme switches between light and dark themes.
 func toggleTheme(current string) string {
 	next := "dark"

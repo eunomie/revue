@@ -1,6 +1,10 @@
 package frontend
 
-import "github.com/maxence-charriere/go-app/v10/pkg/app"
+import (
+	"fmt"
+
+	"github.com/maxence-charriere/go-app/v10/pkg/app"
+)
 
 // DiffMode represents the current diff view mode.
 type DiffMode string
@@ -10,17 +14,45 @@ const (
 	DiffModeSplit   DiffMode = "split"
 )
 
+// CodeFontSize represents the available code font sizes.
+type CodeFontSize int
+
+const (
+	FontSizeSmall  CodeFontSize = 12
+	FontSizeMedium CodeFontSize = 14
+	FontSizeLarge  CodeFontSize = 16
+)
+
+func (s CodeFontSize) Label() string {
+	switch s {
+	case FontSizeSmall:
+		return "S"
+	case FontSizeMedium:
+		return "M"
+	case FontSizeLarge:
+		return "L"
+	default:
+		return "S"
+	}
+}
+
+func (s CodeFontSize) CSS() string {
+	return fmt.Sprintf("%dpx", s)
+}
+
 // Toolbar is the top toolbar component.
 type Toolbar struct {
 	app.Compo
-	Branch   string
-	Base     string
-	DiffMode DiffMode
-	Theme    string
+	Branch       string
+	Base         string
+	DiffMode     DiffMode
+	Theme        string
+	CodeFontSize CodeFontSize
 
-	OnDiffModeChange func(DiffMode)
-	OnThemeToggle    func()
-	OnExport         func()
+	OnDiffModeChange  func(DiffMode)
+	OnThemeToggle     func()
+	OnExport          func()
+	OnFontSizeChange  func(CodeFontSize)
 }
 
 func (t *Toolbar) Render() app.UI {
@@ -31,7 +63,7 @@ func (t *Toolbar) Render() app.UI {
 				app.Text("branch: "),
 				app.Strong().Text(t.Branch),
 			),
-			app.Span().Class("toolbar-separator").Text("→"),
+			app.Span().Class("toolbar-separator").Text("\u2192"),
 			app.Span().Body(
 				app.Text("base: "),
 				app.Strong().Text(t.Base),
@@ -55,6 +87,12 @@ func (t *Toolbar) Render() app.UI {
 						t.OnDiffModeChange(DiffModeSplit)
 					}
 				}),
+			// Font size selector
+			app.Span().Class("toolbar-separator").Text("|"),
+			t.fontSizeBtn(FontSizeSmall),
+			t.fontSizeBtn(FontSizeMedium),
+			t.fontSizeBtn(FontSizeLarge),
+			app.Span().Class("toolbar-separator").Text("|"),
 			app.Button().
 				Class("toolbar-btn").
 				Text(themeIcon(t.Theme)).
@@ -75,6 +113,18 @@ func (t *Toolbar) Render() app.UI {
 	)
 }
 
+func (t *Toolbar) fontSizeBtn(size CodeFontSize) app.UI {
+	return app.Button().
+		Class("toolbar-btn font-size-btn", activeIf(t.CodeFontSize == size)).
+		Text(size.Label()).
+		Title(fmt.Sprintf("Code font size: %dpx", size)).
+		OnClick(func(ctx app.Context, e app.Event) {
+			if t.OnFontSizeChange != nil {
+				t.OnFontSizeChange(size)
+			}
+		})
+}
+
 func activeIf(cond bool) string {
 	if cond {
 		return "active"
@@ -84,7 +134,7 @@ func activeIf(cond bool) string {
 
 func themeIcon(theme string) string {
 	if theme == "dark" {
-		return "☀️ Light"
+		return "\u2600\ufe0f Light"
 	}
-	return "🌙 Dark"
+	return "\U0001f319 Dark"
 }

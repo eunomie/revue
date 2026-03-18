@@ -33,6 +33,7 @@ type App struct {
 	commentFormFile    string
 	commentFormLine    int
 	commentFormSnippet string
+	codeFontSize       CodeFontSize
 	err                string
 }
 
@@ -45,6 +46,7 @@ func (a *App) OnMount(ctx app.Context) {
 	a.diffs = make(map[string]*models.DiffFile)
 	a.loading = make(map[string]bool)
 	a.diffMode = DiffModeUnified
+	a.codeFontSize = FontSizeSmall
 	a.theme = initTheme()
 
 	ctx.Async(func() {
@@ -251,12 +253,17 @@ func (a *App) Render() app.UI {
 	return app.Div().Class("revue-app").Body(
 		// Toolbar
 		&Toolbar{
-			Branch:   a.summary.Branch,
-			Base:     a.summary.Base,
-			DiffMode: a.diffMode,
-			Theme:    a.theme,
+			Branch:       a.summary.Branch,
+			Base:         a.summary.Base,
+			DiffMode:     a.diffMode,
+			Theme:        a.theme,
+			CodeFontSize: a.codeFontSize,
 			OnDiffModeChange: func(mode DiffMode) {
 				a.diffMode = mode
+			},
+			OnFontSizeChange: func(size CodeFontSize) {
+				a.codeFontSize = size
+				applyCodeFontSize(size)
 			},
 			OnThemeToggle: func() {
 				a.theme = toggleTheme(a.theme)
