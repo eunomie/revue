@@ -16,10 +16,10 @@ Revue runs against a git directory (clone or worktree) and presents a diff view 
 ## CLI
 
 ```
-revue [flags]
+revue [path] [flags]
 ```
 
-Run in the current working directory. No positional arguments.
+Run against a git directory. If `path` is omitted, uses the current working directory. The path can point to a clone or a worktree.
 
 **Flags:**
 
@@ -46,7 +46,7 @@ Go HTTP server serving the WASM app and a JSON API.
 | Endpoint | Response | Trigger |
 |---|---|---|
 | `GET /api/summary` | Commit list, file tree with stats (additions/deletions/status per file), base ref, head ref | Initial page load |
-| `GET /api/diff?file=<path>&commits=<shas>` | Parsed diff hunks for a file, optionally filtered to specific commits | File expanded in UI |
+| `GET /api/diff?file=<path>&commits=<sha1,sha2,...>` | Parsed diff hunks for a file, optionally filtered to specific commits (comma-separated SHAs) | File expanded in UI |
 | `GET /api/file?path=<path>&ref=<ref>` | Full file content at a given ref (base or head) | "Full file" / "Base" / "Head" view requested |
 
 The backend shells out to `git diff`, `git log`, and `git show`, then parses the output into Go structs that are serialized as JSON.
@@ -278,3 +278,11 @@ All state stored in browser localStorage. Backend remains stateless.
 | `revue:theme` | `string` | `"light"` or `"dark"` (absent = follow system) |
 
 `<repo>` is the absolute path of the git repository. `<branch>` is the current branch name. This ensures state is scoped per-repository per-branch.
+
+## Future Work (v2)
+
+### Difftastic Integration
+
+Support [difftastic](https://github.com/Wilfred/difftastic) as an alternative diff engine for semantic, language-aware diffs. Activated via a `--difftastic` flag (requires `difft` binary on PATH).
+
+**Design consideration:** The diff parsing layer should be implemented behind an interface so that swapping the diff engine (git diff vs difftastic) does not affect the rest of the application. Difftastic output is structurally different (side-by-side with syntax-aware highlighting), so this will require both a new parser and adapted rendering in the frontend.
