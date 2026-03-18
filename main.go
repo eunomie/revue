@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -11,6 +12,8 @@ import (
 	"github.com/maxence-charriere/go-app/v10/pkg/app"
 
 	"github.com/eunomie/revue/frontend"
+	"github.com/eunomie/revue/internal/api"
+	"github.com/eunomie/revue/internal/git"
 )
 
 func main() {
@@ -33,6 +36,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	if baseBranch == "" {
+		detected, err := git.DetectBase(context.Background(), repoPath)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\nUse --base flag to specify the base branch.\n", err)
+			os.Exit(1)
+		}
+		baseBranch = detected
+	}
+
 	// go-app component routing (runs in browser via WASM)
 	app.Route("/", func() app.Composer { return &frontend.App{} })
 	app.RunWhenOnBrowser()
@@ -40,8 +52,10 @@ func main() {
 	// HTTP server
 	mux := http.NewServeMux()
 
-	// API routes will be added in Task 5
-	// mux.Handle("/api/", ...)
+	apiHandler := api.NewHandler(repoPath, baseBranch)
+	mux.HandleFunc("/api/summary", apiHandler.HandleSummary)
+	mux.HandleFunc("/api/diff", apiHandler.HandleDiff)
+	mux.HandleFunc("/api/file", apiHandler.HandleFile)
 
 	// go-app handler serves the WASM app
 	mux.Handle("/", &app.Handler{
