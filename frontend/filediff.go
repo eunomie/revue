@@ -12,14 +12,12 @@ import (
 type FileDiffView struct {
 	app.Compo
 	FileStat  models.FileStat
-	Diff      *models.DiffFile    // nil if not loaded yet
-	FullFile  *models.FileContent
+	Diff      *models.DiffFile // nil if not loaded yet
 	Collapsed bool
 	Reviewed  bool
 	DiffMode  DiffMode
 	BaseName  string
 	HeadName  string
-	ViewMode  string // "diff", "fullfile", "base", "head"
 	Loading   bool
 	Comments  []models.Comment
 
@@ -27,8 +25,6 @@ type FileDiffView struct {
 
 	OnToggleCollapse func(ctx app.Context, path string)
 	OnToggleReviewed func(ctx app.Context, path string)
-	OnRequestDiff    func(ctx app.Context, path string)
-	OnRequestFile    func(ctx app.Context, path, ref string)
 	OnLineClick      func(filePath string, lineNum int, snippet string)
 	OnAddComment     func(filePath string, startLine, endLine int, snippet, body string)
 	OnCancelComment  func()
@@ -81,30 +77,6 @@ func (fd *FileDiffView) Render() app.UI {
 				app.Span().Style("color", "var(--color-del)").Text(fmt.Sprintf("-%d", fd.FileStat.Deletions)),
 			),
 			app.Div().Class("file-diff-actions").Body(
-				app.Button().Class("toolbar-btn").Text("Diff").
-					OnClick(func(ctx app.Context, e app.Event) {
-						if fd.OnRequestDiff != nil {
-							fd.OnRequestDiff(ctx, fd.FileStat.Path)
-						}
-					}),
-				app.Button().Class("toolbar-btn").Text("Full file").
-					OnClick(func(ctx app.Context, e app.Event) {
-						if fd.OnRequestFile != nil {
-							fd.OnRequestFile(ctx, fd.FileStat.Path, "HEAD")
-						}
-					}),
-				app.Button().Class("toolbar-btn").Text("Base").
-					OnClick(func(ctx app.Context, e app.Event) {
-						if fd.OnRequestFile != nil {
-							fd.OnRequestFile(ctx, fd.FileStat.Path, fd.BaseName)
-						}
-					}),
-				app.Button().Class("toolbar-btn").Text("Head").
-					OnClick(func(ctx app.Context, e app.Event) {
-						if fd.OnRequestFile != nil {
-							fd.OnRequestFile(ctx, fd.FileStat.Path, "HEAD")
-						}
-					}),
 				app.Button().
 					Class("toolbar-btn", activeIf(fd.Reviewed)).
 					Text(reviewedText(fd.Reviewed)).
@@ -118,10 +90,8 @@ func (fd *FileDiffView) Render() app.UI {
 		// Content
 		app.If(fd.Loading, func() app.UI {
 			return app.P().Style("padding", "12px").Text("Loading diff...")
-		}).ElseIf(fd.ViewMode == "diff" && fd.Diff != nil, func() app.UI {
+		}).ElseIf(fd.Diff != nil, func() app.UI {
 			return fd.renderDiff()
-		}).ElseIf(fd.ViewMode != "diff" && fd.FullFile != nil, func() app.UI {
-			return fd.renderFullFile()
 		}),
 	)
 }
@@ -130,9 +100,26 @@ func (fd *FileDiffView) renderDiff() app.UI {
 	switch fd.DiffMode {
 	case DiffModeSplit:
 		return &SideBySideDiff{
-			Hunks:    fd.Diff.Hunks,
-			BaseName: fd.BaseName,
-			HeadName: fd.HeadName,
+			Hunks:             fd.Diff.Hunks,
+			BaseName:          fd.BaseName,
+			HeadName:          fd.HeadName,
+			FilePath:          fd.FileStat.Path,
+			ActiveCommentLine: fd.ActiveCommentLine,
+			OnLineClick: func(lineIdx int) {
+				if fd.OnLineClick != nil {
+					fd.OnLineClick(fd.FileStat.Path, lineIdx, "")
+				}
+			},
+			OnAddComment: func(startLine, endLine int, snippet, body string) {
+				if fd.OnAddComment != nil {
+					fd.OnAddComment(fd.FileStat.Path, startLine, endLine, snippet, body)
+				}
+			},
+			OnCancelComment: func() {
+				if fd.OnCancelComment != nil {
+					fd.OnCancelComment()
+				}
+			},
 		}
 	default:
 		return &UnifiedDiff{
@@ -155,17 +142,6 @@ func (fd *FileDiffView) renderDiff() app.UI {
 				}
 			},
 		}
-	}
-}
-
-func (fd *FileDiffView) renderFullFile() app.UI {
-	hunks := []models.Hunk{}
-	if fd.Diff != nil {
-		hunks = fd.Diff.Hunks
-	}
-	return &FullFileView{
-		Content: fd.FullFile.Content,
-		Hunks:   hunks,
 	}
 }
 

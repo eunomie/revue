@@ -6,9 +6,8 @@ import "github.com/maxence-charriere/go-app/v10/pkg/app"
 type DiffMode string
 
 const (
-	DiffModeUnified  DiffMode = "unified"
-	DiffModeSplit    DiffMode = "split"
-	DiffModeFullFile DiffMode = "fullfile"
+	DiffModeUnified DiffMode = "unified"
+	DiffModeSplit   DiffMode = "split"
 )
 
 // Toolbar is the top toolbar component.

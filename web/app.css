@@ -228,18 +228,29 @@ body {
     background: var(--bg-hover);
 }
 
+.commit-detail {
+    flex: 1;
+    min-width: 0;
+}
+
 .commit-sha {
     color: var(--color-link);
     font-family: monospace;
     font-size: 11px;
-    flex-shrink: 0;
+    margin-right: 6px;
 }
 
-.commit-message {
+.commit-author {
+    color: var(--text-secondary);
+    font-size: 10px;
+}
+
+.commit-subject {
     color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 12px;
+    word-wrap: break-word;
+    white-space: normal;
+    margin-top: 2px;
 }
 
 /* Diff area */
@@ -335,14 +346,20 @@ body {
 /* Side-by-side */
 .side-by-side {
     display: flex;
+    flex-direction: column;
 }
 
-.side-by-side .side {
+.sbs-row {
+    display: flex;
+}
+
+.sbs-cell {
     flex: 1;
     overflow-x: auto;
+    min-width: 0;
 }
 
-.side-by-side .side:first-child {
+.sbs-row .sbs-cell:first-child {
     border-right: 1px solid var(--border);
 }
 

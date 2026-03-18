@@ -27,10 +27,8 @@ type App struct {
 	collapsedFiles     map[string]bool
 	reviewedFiles      map[string]bool
 	selectedCommits    map[string]bool
-	diffs              map[string]*models.DiffFile
-	fullFiles          map[string]*models.FileContent
-	viewModes          map[string]string
-	loading            map[string]bool
+	diffs   map[string]*models.DiffFile
+	loading map[string]bool
 	comments           []models.Comment
 	commentFormFile    string
 	commentFormLine    int
@@ -45,8 +43,6 @@ func (a *App) OnMount(ctx app.Context) {
 	a.reviewedFiles = make(map[string]bool)
 	a.selectedCommits = make(map[string]bool)
 	a.diffs = make(map[string]*models.DiffFile)
-	a.fullFiles = make(map[string]*models.FileContent)
-	a.viewModes = make(map[string]string)
 	a.loading = make(map[string]bool)
 	a.diffMode = DiffModeUnified
 	a.theme = initTheme()
@@ -158,37 +154,6 @@ func (a *App) requestDiff(ctx app.Context, path string) {
 	})
 }
 
-// requestFile initiates an async full-file fetch.
-func (a *App) requestFile(ctx app.Context, path, ref string) {
-	a.loading[path] = true
-	a.viewModes[path] = "fullfile"
-
-	endpoint := "/api/file?path=" + url.QueryEscape(path) + "&ref=" + url.QueryEscape(ref)
-
-	ctx.Async(func() {
-		body := httpGet(endpoint)
-		if body == "" {
-			ctx.Dispatch(func(ctx app.Context) {
-				a.loading[path] = false
-			})
-			return
-		}
-
-		var fc models.FileContent
-		if err := json.Unmarshal([]byte(body), &fc); err != nil {
-			ctx.Dispatch(func(ctx app.Context) {
-				a.loading[path] = false
-			})
-			return
-		}
-
-		ctx.Dispatch(func(ctx app.Context) {
-			a.fullFiles[path] = &fc
-			a.loading[path] = false
-		})
-	})
-}
-
 // reloadVisibleDiffs clears cached diffs and re-fetches visible, non-collapsed files.
 func (a *App) reloadVisibleDiffs(ctx app.Context) {
 	a.diffs = make(map[string]*models.DiffFile)
@@ -285,10 +250,6 @@ func (a *App) Render() app.UI {
 			Theme:    a.theme,
 			OnDiffModeChange: func(mode DiffMode) {
 				a.diffMode = mode
-				// Reset all view modes back to diff when switching diff display mode
-				for path := range a.viewModes {
-					a.viewModes[path] = "diff"
-				}
 			},
 			OnThemeToggle: func() {
 				a.theme = toggleTheme(a.theme)
@@ -354,11 +315,9 @@ func (a *App) Render() app.UI {
 			&DiffView{
 				Files:     a.summary.Files,
 				Diffs:     a.diffs,
-				FullFiles: a.fullFiles,
 				Collapsed: a.collapsedFiles,
 				Reviewed:  a.reviewedFiles,
 				Visible:   a.visibleFiles,
-				ViewModes: a.viewModes,
 				Loading:   a.loading,
 				DiffMode:  a.diffMode,
 				BaseName:  a.summary.Base,
@@ -378,13 +337,6 @@ func (a *App) Render() app.UI {
 					}
 					SaveReviewedFiles(a.summary.RepoPath, a.summary.Branch, a.reviewedFiles)
 					SaveCollapsedFiles(a.summary.RepoPath, a.summary.Branch, a.collapsedFiles)
-				},
-				OnRequestDiff: func(ctx app.Context, path string) {
-					a.viewModes[path] = "diff"
-					a.requestDiff(ctx, path)
-				},
-				OnRequestFile: func(ctx app.Context, path, ref string) {
-					a.requestFile(ctx, path, ref)
 				},
 				OnLineClick: func(filePath string, lineNum int, snippet string) {
 					a.commentFormFile = filePath

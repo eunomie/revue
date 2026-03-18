@@ -59,13 +59,19 @@ func (cl *CommitList) Render() app.UI {
 					app.Input().
 						Type("checkbox").
 						Checked(cl.Selected[c.SHA]).
+						Style("flex-shrink", "0").
 						OnClick(func(ctx app.Context, e app.Event) {
 							if cl.OnToggleCommit != nil {
 								cl.OnToggleCommit(ctx, c.SHA)
 							}
 						}),
-					app.Span().Class("commit-sha").Text(c.Short),
-					app.Span().Class("commit-message").Text(c.Subject),
+					app.Div().Class("commit-detail").Body(
+						app.Div().Body(
+							app.Span().Class("commit-sha").Text(c.Short),
+							app.Span().Class("commit-author").Text(c.Author),
+						),
+						app.Div().Class("commit-subject").Text(c.Subject),
+					),
 				)
 			}),
 		),
