@@ -17,6 +17,12 @@ import (
 )
 
 func main() {
+	// go-app client routing — must be first, before any server-side logic.
+	// In the browser (WASM), RunWhenOnBrowser starts the client app and never returns.
+	// On the server, it's a no-op and execution continues below.
+	app.Route("/", func() app.Composer { return &frontend.App{} })
+	app.RunWhenOnBrowser()
+
 	var (
 		baseBranch string
 		port       int
@@ -44,10 +50,6 @@ func main() {
 		}
 		baseBranch = detected
 	}
-
-	// go-app component routing (runs in browser via WASM)
-	app.Route("/", func() app.Composer { return &frontend.App{} })
-	app.RunWhenOnBrowser()
 
 	// HTTP server
 	mux := http.NewServeMux()

@@ -3,6 +3,8 @@ package frontend
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -183,28 +185,22 @@ func (a *App) requestFile(ctx app.Context, path, ref string) {
 	})
 }
 
-// httpGet is synchronous — for use inside Async goroutines only.
-func httpGet(url string) string {
-	promise := app.Window().Call("fetch", url)
-	resp := await(promise)
-	if resp.IsNull() || resp.IsUndefined() {
+// httpGet uses Go's standard net/http which works in WASM (uses fetch under the hood).
+// Must be called inside ctx.Async goroutines only.
+func httpGet(reqURL string) string {
+	resp, err := http.Get(reqURL)
+	if err != nil {
 		return ""
 	}
-	if !resp.Get("ok").Bool() {
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
 		return ""
 	}
-	textPromise := resp.Call("text")
-	text := await(textPromise)
-	return text.String()
-}
-
-func await(promise app.Value) app.Value {
-	ch := make(chan app.Value, 1)
-	promise.Call("then", app.FuncOf(func(this app.Value, args []app.Value) any {
-		ch <- args[0]
-		return nil
-	}))
-	return <-ch
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return ""
+	}
+	return string(body)
 }
 
 func downloadText(filename, content string) {
