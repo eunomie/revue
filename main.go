@@ -60,13 +60,19 @@ func main() {
 	mux.HandleFunc("/api/file", apiHandler.HandleFile)
 
 	// go-app handler serves the WASM app
-	mux.Handle("/", &app.Handler{
+	handler := &app.Handler{
 		Name:  "Revue",
 		Title: "Revue — Local Code Review",
 		Styles: []string{
 			"/web/app.css",
 		},
-	})
+	}
+	// If REVUE_RESOURCES_DIR is set, serve web resources from that directory
+	// (used in Docker where the working directory is /src for repo mounts)
+	if resDir := os.Getenv("REVUE_RESOURCES_DIR"); resDir != "" {
+		handler.Resources = app.LocalDir(resDir)
+	}
+	mux.Handle("/", handler)
 
 	addr := fmt.Sprintf(":%d", port)
 	fmt.Printf("Revue listening on http://localhost%s\n", addr)
