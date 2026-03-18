@@ -12,8 +12,8 @@ import (
 type SideBySideDiff struct {
 	app.Compo
 	Hunks    []models.Hunk
-	BaseName string // e.g. "main"
-	HeadName string // e.g. "feature/auth"
+	BaseName string
+	HeadName string
 	FilePath string
 
 	ActiveCommentLine int
@@ -26,73 +26,73 @@ type SideBySideDiff struct {
 type sidePair struct {
 	Left  *models.Line
 	Right *models.Line
+	Index int // global line index for comment matching
 }
 
 func (sbs *SideBySideDiff) Render() app.UI {
-	// Render as interleaved rows so both sides stay aligned
-	var rows []app.UI
+	// Build pairs with global indices
+	var allPairs []sidePair
+	idx := 0
 	for _, hunk := range sbs.Hunks {
-		pairs := sbs.buildPairs(hunk)
-		for _, p := range pairs {
-			rows = append(rows, sbs.renderPairRow(p))
+		pairs := sbs.buildPairs(hunk, &idx)
+		allPairs = append(allPairs, pairs...)
+	}
+
+	// Build left and right columns independently
+	var leftLines, rightLines []app.UI
+	for _, p := range allPairs {
+		leftLines = append(leftLines, sbs.renderSideLine(p.Left, "left", p.Index))
+		rightEls := []app.UI{sbs.renderSideLine(p.Right, "right", p.Index)}
+
+		// Comment form goes below the right-side line
+		if sbs.ActiveCommentLine > 0 && p.Index == sbs.ActiveCommentLine {
+			commentLine := p.Right
+			if commentLine == nil {
+				commentLine = p.Left
+			}
+			if commentLine != nil {
+				commentLineNum := commentLine.NewNum
+				if commentLineNum == 0 {
+					commentLineNum = commentLine.OldNum
+				}
+				rightEls = append(rightEls, &NewCommentForm{
+					FilePath:  sbs.FilePath,
+					StartLine: commentLineNum,
+					EndLine:   commentLineNum,
+					Snippet:   commentLine.Content,
+					OnSubmit: func(filePath string, startLine, endLine int, snippetVal, body string) {
+						if sbs.OnAddComment != nil {
+							sbs.OnAddComment(startLine, endLine, snippetVal, body)
+						}
+					},
+					OnCancel: func() {
+						if sbs.OnCancelComment != nil {
+							sbs.OnCancelComment()
+						}
+					},
+				})
+			}
 		}
+
+		rightLines = append(rightLines, app.Div().Body(rightEls...))
 	}
 
 	return app.Div().Class("diff-content side-by-side").Body(
-		// Header row with labels
-		app.Div().Class("sbs-row").Body(
-			app.Div().Class("sbs-cell side-label").Text("BASE ("+sbs.BaseName+")"),
-			app.Div().Class("sbs-cell side-label").Text("HEAD ("+sbs.HeadName+")"),
+		app.Div().Class("sbs-side").Body(
+			app.Div().Class("side-label").Text("BASE ("+sbs.BaseName+")"),
+			app.Div().Body(leftLines...),
 		),
-		app.Div().Body(rows...),
+		app.Div().Class("sbs-side").Body(
+			app.Div().Class("side-label").Text("HEAD ("+sbs.HeadName+")"),
+			app.Div().Body(rightLines...),
+		),
 	)
 }
 
-func (sbs *SideBySideDiff) renderPairRow(p sidePair) app.UI {
-	leftUI := sbs.renderSideLine(p.Left, "left")
-	rightUI := sbs.renderSideLine(p.Right, "right")
-
-	elements := []app.UI{
-		app.Div().Class("sbs-row").Body(
-			app.Div().Class("sbs-cell").Body(leftUI),
-			app.Div().Class("sbs-cell").Body(rightUI),
-		),
-	}
-
-	// Show comment form after the row if the right-side line matches active comment
-	if p.Right != nil && sbs.ActiveCommentLine > 0 {
-		lineNum := p.Right.NewNum
-		if lineNum == 0 {
-			lineNum = p.Right.OldNum
-		}
-		if lineNum == sbs.ActiveCommentLine {
-			snippet := p.Right.Content
-			capturedLine := lineNum
-			elements = append(elements, &NewCommentForm{
-				FilePath:  sbs.FilePath,
-				StartLine: capturedLine,
-				EndLine:   capturedLine,
-				Snippet:   snippet,
-				OnSubmit: func(filePath string, startLine, endLine int, snippetVal, body string) {
-					if sbs.OnAddComment != nil {
-						sbs.OnAddComment(startLine, endLine, snippetVal, body)
-					}
-				},
-				OnCancel: func() {
-					if sbs.OnCancelComment != nil {
-						sbs.OnCancelComment()
-					}
-				},
-			})
-		}
-	}
-
-	return app.Div().Body(elements...)
-}
-
-func (sbs *SideBySideDiff) buildPairs(hunk models.Hunk) []sidePair {
+func (sbs *SideBySideDiff) buildPairs(hunk models.Hunk, idx *int) []sidePair {
 	var pairs []sidePair
 	var delBuf, addBuf []models.Line
+	var delIdx, addIdx []int
 
 	flush := func() {
 		for len(delBuf) > 0 || len(addBuf) > 0 {
@@ -100,34 +100,43 @@ func (sbs *SideBySideDiff) buildPairs(hunk models.Hunk) []sidePair {
 			if len(delBuf) > 0 {
 				l := delBuf[0]
 				p.Left = &l
+				p.Index = delIdx[0]
 				delBuf = delBuf[1:]
+				delIdx = delIdx[1:]
 			}
 			if len(addBuf) > 0 {
 				r := addBuf[0]
 				p.Right = &r
+				if p.Index == 0 {
+					p.Index = addIdx[0]
+				}
 				addBuf = addBuf[1:]
+				addIdx = addIdx[1:]
 			}
 			pairs = append(pairs, p)
 		}
 	}
 
 	for _, line := range hunk.Lines {
+		*idx++
 		switch line.Type {
 		case "del":
 			delBuf = append(delBuf, line)
+			delIdx = append(delIdx, *idx)
 		case "add":
 			addBuf = append(addBuf, line)
+			addIdx = append(addIdx, *idx)
 		case "context":
 			flush()
 			l := line
-			pairs = append(pairs, sidePair{Left: &l, Right: &l})
+			pairs = append(pairs, sidePair{Left: &l, Right: &l, Index: *idx})
 		}
 	}
 	flush()
 	return pairs
 }
 
-func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string) app.UI {
+func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string, pairIdx int) app.UI {
 	if line == nil {
 		return app.Div().Class("diff-line").Body(
 			app.Span().Class("diff-line-num").Text(""),
@@ -152,19 +161,14 @@ func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string) app.UI
 		}
 	}
 
-	lineNum := line.NewNum
-	if lineNum == 0 {
-		lineNum = line.OldNum
-	}
-
 	children := []app.UI{
 		app.Span().Class("diff-line-num").Text(num),
 		app.Span().Class("diff-line-content").Text(line.Content),
 	}
 
-	// Add comment button on the right (HEAD) side only
-	if side == "right" {
-		capturedNum := lineNum
+	// Add comment button — show on right side, or left side for delete-only pairs
+	if side == "right" || (side == "left" && line.Type == "del") {
+		capturedIdx := pairIdx
 		children = append(children,
 			app.Span().
 				Class("add-comment-btn").
@@ -172,7 +176,7 @@ func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string) app.UI
 				Title("Add comment").
 				OnClick(func(ctx app.Context, e app.Event) {
 					if sbs.OnLineClick != nil {
-						sbs.OnLineClick(capturedNum)
+						sbs.OnLineClick(capturedIdx)
 					}
 				}),
 		)

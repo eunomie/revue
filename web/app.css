@@ -369,21 +369,21 @@ body {
 /* Side-by-side */
 .side-by-side {
     display: flex;
-    flex-direction: column;
+    overflow-x: hidden;
 }
 
-.sbs-row {
-    display: flex;
-}
-
-.sbs-cell {
+.side-by-side .sbs-side {
     flex: 1;
-    overflow-x: auto;
     min-width: 0;
+    overflow-x: auto;
 }
 
-.sbs-row .sbs-cell:first-child {
+.side-by-side .sbs-side:first-child {
     border-right: 1px solid var(--border);
+}
+
+.side-by-side .sbs-side .diff-line {
+    min-width: fit-content;
 }
 
 .side-label {

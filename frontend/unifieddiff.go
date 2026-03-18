@@ -15,7 +15,9 @@ type UnifiedDiff struct {
 	Comments []models.Comment
 	FilePath string
 
-	ActiveCommentLine int // line number where comment form is open (0 = none)
+	// ActiveCommentLine is a unique index identifying the line where the comment
+	// form is open. We use a global index across all hunks (1-based, 0 = none).
+	ActiveCommentLine int
 
 	OnLineClick     func(lineIdx int)
 	OnAddComment    func(startLine, endLine int, snippet, body string)
@@ -23,39 +25,38 @@ type UnifiedDiff struct {
 }
 
 func (ud *UnifiedDiff) Render() app.UI {
-	return app.Div().Class("diff-content").Body(
-		app.Range(ud.Hunks).Slice(func(i int) app.UI {
-			return ud.renderHunk(ud.Hunks[i])
-		}),
-	)
-}
-
-func (ud *UnifiedDiff) renderHunk(hunk models.Hunk) app.UI {
-	return app.Div().Body(
-		app.Div().Class("diff-hunk-header").Text(hunk.Header),
-		app.Range(hunk.Lines).Slice(func(i int) app.UI {
-			line := hunk.Lines[i]
-			return ud.renderLineWithComment(line)
-		}),
-	)
-}
-
-func (ud *UnifiedDiff) renderLineWithComment(line models.Line) app.UI {
-	lineNum := line.NewNum
-	if lineNum == 0 {
-		lineNum = line.OldNum
+	// Assign a global index to each line across all hunks
+	idx := 0
+	var hunkUIs []app.UI
+	for _, hunk := range ud.Hunks {
+		var lineUIs []app.UI
+		for _, line := range hunk.Lines {
+			idx++
+			lineUIs = append(lineUIs, ud.renderLineWithComment(line, idx))
+		}
+		hunkUIs = append(hunkUIs, app.Div().Body(
+			app.Div().Class("diff-hunk-header").Text(hunk.Header),
+			app.Div().Body(lineUIs...),
+		))
 	}
+	return app.Div().Class("diff-content").Body(hunkUIs...)
+}
 
-	elements := []app.UI{ud.renderLine(line, lineNum)}
+func (ud *UnifiedDiff) renderLineWithComment(line models.Line, idx int) app.UI {
+	elements := []app.UI{ud.renderLine(line, idx)}
 
 	// If this line has an active comment form, render it below
-	if ud.ActiveCommentLine > 0 && lineNum == ud.ActiveCommentLine {
+	if ud.ActiveCommentLine > 0 && idx == ud.ActiveCommentLine {
+		// Use the actual git line number for the comment metadata
+		commentLineNum := line.NewNum
+		if commentLineNum == 0 {
+			commentLineNum = line.OldNum
+		}
 		snippet := line.Content
-		capturedLine := lineNum
 		elements = append(elements, &NewCommentForm{
 			FilePath:  ud.FilePath,
-			StartLine: capturedLine,
-			EndLine:   capturedLine,
+			StartLine: commentLineNum,
+			EndLine:   commentLineNum,
 			Snippet:   snippet,
 			OnSubmit: func(filePath string, startLine, endLine int, snippetVal, body string) {
 				if ud.OnAddComment != nil {
@@ -73,7 +74,7 @@ func (ud *UnifiedDiff) renderLineWithComment(line models.Line) app.UI {
 	return app.Div().Body(elements...)
 }
 
-func (ud *UnifiedDiff) renderLine(line models.Line, lineNum int) app.UI {
+func (ud *UnifiedDiff) renderLine(line models.Line, idx int) app.UI {
 	lineClass := "diff-line " + line.Type
 
 	oldNum := ""
@@ -93,18 +94,18 @@ func (ud *UnifiedDiff) renderLine(line models.Line, lineNum int) app.UI {
 		prefix = "-"
 	}
 
+	capturedIdx := idx
 	return app.Div().Class(lineClass).Body(
 		app.Span().Class("diff-line-num").Text(oldNum),
 		app.Span().Class("diff-line-num").Text(newNum),
 		app.Span().Class("diff-line-content").Text(prefix+line.Content),
-		// Add comment button on each line
 		app.Span().
 			Class("add-comment-btn").
 			Text("+").
 			Title("Add comment").
 			OnClick(func(ctx app.Context, e app.Event) {
 				if ud.OnLineClick != nil {
-					ud.OnLineClick(lineNum)
+					ud.OnLineClick(capturedIdx)
 				}
 			}),
 	)
