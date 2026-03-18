@@ -1,15 +1,355 @@
 package frontend
 
-import "github.com/maxence-charriere/go-app/v10/pkg/app"
+import (
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"strings"
+
+	"github.com/maxence-charriere/go-app/v10/pkg/app"
+
+	"github.com/eunomie/revue/internal/models"
+)
 
 // App is the root component of the revue application.
 type App struct {
 	app.Compo
+
+	summary          *models.Summary
+	theme            string
+	diffMode         DiffMode
+	sidebarCollapsed bool
+	fileFilter       string
+	visibleFiles     map[string]bool
+	collapsedFiles   map[string]bool
+	reviewedFiles    map[string]bool
+	selectedCommits  map[string]bool
+	diffs            map[string]*models.DiffFile
+	fullFiles        map[string]*models.FileContent
+	viewModes        map[string]string
+	loading          map[string]bool
+	comments         []models.Comment
+	err              string
 }
 
+// OnMount initializes the app state and triggers the initial data fetch.
+func (a *App) OnMount(ctx app.Context) {
+	a.visibleFiles = make(map[string]bool)
+	a.collapsedFiles = make(map[string]bool)
+	a.reviewedFiles = make(map[string]bool)
+	a.selectedCommits = make(map[string]bool)
+	a.diffs = make(map[string]*models.DiffFile)
+	a.fullFiles = make(map[string]*models.FileContent)
+	a.viewModes = make(map[string]string)
+	a.loading = make(map[string]bool)
+	a.diffMode = DiffModeUnified
+	a.theme = initTheme()
+
+	ctx.Async(func() {
+		a.fetchSummary(ctx)
+	})
+}
+
+// fetchSummary loads the initial summary from the API.
+func (a *App) fetchSummary(ctx app.Context) {
+	body := httpGet("/api/summary")
+	if body == "" {
+		ctx.Dispatch(func(ctx app.Context) {
+			a.err = "Failed to load summary from server"
+		})
+		return
+	}
+
+	var summary models.Summary
+	if err := json.Unmarshal([]byte(body), &summary); err != nil {
+		ctx.Dispatch(func(ctx app.Context) {
+			a.err = fmt.Sprintf("Failed to parse summary: %v", err)
+		})
+		return
+	}
+
+	ctx.Dispatch(func(ctx app.Context) {
+		a.summary = &summary
+
+		// Init visible files (all true)
+		for _, f := range summary.Files {
+			a.visibleFiles[f.Path] = true
+		}
+
+		// Select all commits by default
+		for _, c := range summary.Commits {
+			a.selectedCommits[c.SHA] = true
+		}
+
+		// Load persisted state
+		a.reviewedFiles = LoadReviewedFiles(summary.RepoPath, summary.Branch)
+		a.collapsedFiles = LoadCollapsedFiles(summary.RepoPath, summary.Branch)
+		a.comments = LoadComments(summary.RepoPath, summary.Branch)
+
+		// Auto-collapse reviewed files
+		for path, reviewed := range a.reviewedFiles {
+			if reviewed {
+				a.collapsedFiles[path] = true
+			}
+		}
+
+		// Auto-load diffs for visible, non-collapsed files
+		for _, f := range summary.Files {
+			if a.visibleFiles[f.Path] && !a.collapsedFiles[f.Path] {
+				path := f.Path
+				a.loading[path] = true
+				ctx.Async(func() {
+					a.fetchDiff(ctx, path)
+				})
+			}
+		}
+	})
+}
+
+// fetchDiff fetches a single file diff from the API.
+func (a *App) fetchDiff(ctx app.Context, path string) {
+	endpoint := "/api/diff?file=" + url.QueryEscape(path)
+
+	// Add selected commits if not all are selected
+	if a.summary != nil && len(a.selectedCommits) < len(a.summary.Commits) && len(a.selectedCommits) > 0 {
+		var shas []string
+		for sha := range a.selectedCommits {
+			shas = append(shas, sha)
+		}
+		endpoint += "&commits=" + url.QueryEscape(strings.Join(shas, ","))
+	}
+
+	body := httpGet(endpoint)
+	if body == "" {
+		ctx.Dispatch(func(ctx app.Context) {
+			a.loading[path] = false
+		})
+		return
+	}
+
+	var diff models.DiffFile
+	if err := json.Unmarshal([]byte(body), &diff); err != nil {
+		ctx.Dispatch(func(ctx app.Context) {
+			a.loading[path] = false
+		})
+		return
+	}
+
+	ctx.Dispatch(func(ctx app.Context) {
+		a.diffs[path] = &diff
+		a.loading[path] = false
+	})
+}
+
+// requestDiff initiates an async diff fetch for a file path.
+func (a *App) requestDiff(ctx app.Context, path string) {
+	if a.diffs[path] != nil || a.loading[path] {
+		return
+	}
+	a.loading[path] = true
+	ctx.Async(func() {
+		a.fetchDiff(ctx, path)
+	})
+}
+
+// requestFile initiates an async full-file fetch.
+func (a *App) requestFile(ctx app.Context, path, ref string) {
+	a.loading[path] = true
+	a.viewModes[path] = "fullfile"
+
+	endpoint := "/api/file?path=" + url.QueryEscape(path) + "&ref=" + url.QueryEscape(ref)
+
+	ctx.Async(func() {
+		body := httpGet(endpoint)
+		if body == "" {
+			ctx.Dispatch(func(ctx app.Context) {
+				a.loading[path] = false
+			})
+			return
+		}
+
+		var fc models.FileContent
+		if err := json.Unmarshal([]byte(body), &fc); err != nil {
+			ctx.Dispatch(func(ctx app.Context) {
+				a.loading[path] = false
+			})
+			return
+		}
+
+		ctx.Dispatch(func(ctx app.Context) {
+			a.fullFiles[path] = &fc
+			a.loading[path] = false
+		})
+	})
+}
+
+// httpGet is synchronous — for use inside Async goroutines only.
+func httpGet(url string) string {
+	promise := app.Window().Call("fetch", url)
+	resp := await(promise)
+	if resp.IsNull() || resp.IsUndefined() {
+		return ""
+	}
+	if !resp.Get("ok").Bool() {
+		return ""
+	}
+	textPromise := resp.Call("text")
+	text := await(textPromise)
+	return text.String()
+}
+
+func await(promise app.Value) app.Value {
+	ch := make(chan app.Value, 1)
+	promise.Call("then", app.FuncOf(func(this app.Value, args []app.Value) any {
+		ch <- args[0]
+		return nil
+	}))
+	return <-ch
+}
+
+func downloadText(filename, content string) {
+	blob := app.Window().Get("Blob").New([]interface{}{content}, map[string]interface{}{"type": "text/markdown"})
+	u := app.Window().Get("URL").Call("createObjectURL", blob)
+	a := app.Window().Get("document").Call("createElement", "a")
+	a.Set("href", u)
+	a.Set("download", filename)
+	a.Call("click")
+	app.Window().Get("URL").Call("revokeObjectURL", u)
+}
+
+// Render composes all child components into the root layout.
 func (a *App) Render() app.UI {
+	// Error state
+	if a.err != "" {
+		return app.Div().Class("revue-app").Body(
+			app.Div().Class("error-banner").Body(
+				app.H2().Text("Error"),
+				app.P().Text(a.err),
+			),
+		)
+	}
+
+	// Loading state
+	if a.summary == nil {
+		return app.Div().Class("revue-app").Body(
+			app.Div().Class("loading").Body(
+				app.P().Text("Loading..."),
+			),
+		)
+	}
+
+	// Compute comment counts by file
+	commentCounts := make(map[string]int)
+	for _, c := range a.comments {
+		if !c.Resolved {
+			commentCounts[c.FilePath]++
+		}
+	}
+
 	return app.Div().Class("revue-app").Body(
-		app.H1().Text("Revue"),
-		app.P().Text("Local code review — loading..."),
+		// Toolbar
+		&Toolbar{
+			Branch:   a.summary.Branch,
+			Base:     a.summary.Base,
+			DiffMode: a.diffMode,
+			Theme:    a.theme,
+			OnDiffModeChange: func(mode DiffMode) {
+				a.diffMode = mode
+			},
+			OnThemeToggle: func() {
+				a.theme = toggleTheme(a.theme)
+			},
+			OnExport: func() {
+				md := GenerateMarkdown(a.summary.Branch, a.summary.Base, a.comments)
+				downloadText("review.md", md)
+			},
+		},
+		// Main body
+		app.Div().Class("main-body").Body(
+			// Sidebar
+			&Sidebar{
+				Collapsed: a.sidebarCollapsed,
+				OnToggleCollapse: func() {
+					a.sidebarCollapsed = !a.sidebarCollapsed
+				},
+				Children: []app.UI{
+					&FileTree{
+						Files:         a.summary.Files,
+						Visible:       a.visibleFiles,
+						ReviewedFiles: a.reviewedFiles,
+						CommentCounts: commentCounts,
+						Filter:        a.fileFilter,
+						OnToggleVisible: func(paths []string, visible bool) {
+							for _, p := range paths {
+								a.visibleFiles[p] = visible
+							}
+						},
+						OnClickFile: func(path string) {
+							// Scroll to the file in the diff area
+							app.Window().Get("document").Call("getElementById", "file-"+path).Call("scrollIntoView", map[string]interface{}{"behavior": "smooth"})
+						},
+						OnFilterChange: func(filter string) {
+							a.fileFilter = filter
+						},
+					},
+					&CommitList{
+						Commits:  a.summary.Commits,
+						Selected: a.selectedCommits,
+						OnToggleCommit: func(sha string) {
+							if a.selectedCommits[sha] {
+								delete(a.selectedCommits, sha)
+							} else {
+								a.selectedCommits[sha] = true
+							}
+						},
+						OnSelectAll: func() {
+							for _, c := range a.summary.Commits {
+								a.selectedCommits[c.SHA] = true
+							}
+						},
+						OnDeselectAll: func() {
+							a.selectedCommits = make(map[string]bool)
+						},
+					},
+				},
+			},
+			// Diff view
+			&DiffView{
+				Files:     a.summary.Files,
+				Diffs:     a.diffs,
+				FullFiles: a.fullFiles,
+				Collapsed: a.collapsedFiles,
+				Reviewed:  a.reviewedFiles,
+				Visible:   a.visibleFiles,
+				ViewModes: a.viewModes,
+				Loading:   a.loading,
+				DiffMode:  a.diffMode,
+				BaseName:  a.summary.Base,
+				HeadName:  a.summary.Branch,
+				Comments:  a.comments,
+				OnToggleCollapse: func(ctx app.Context, path string) {
+					a.collapsedFiles[path] = !a.collapsedFiles[path]
+					if !a.collapsedFiles[path] && a.diffs[path] == nil {
+						a.requestDiff(ctx, path)
+					}
+					SaveCollapsedFiles(a.summary.RepoPath, a.summary.Branch, a.collapsedFiles)
+				},
+				OnToggleReviewed: func(ctx app.Context, path string) {
+					a.reviewedFiles[path] = !a.reviewedFiles[path]
+					if a.reviewedFiles[path] {
+						a.collapsedFiles[path] = true
+					}
+					SaveReviewedFiles(a.summary.RepoPath, a.summary.Branch, a.reviewedFiles)
+					SaveCollapsedFiles(a.summary.RepoPath, a.summary.Branch, a.collapsedFiles)
+				},
+				OnRequestDiff: func(ctx app.Context, path string) {
+					a.viewModes[path] = "diff"
+					a.requestDiff(ctx, path)
+				},
+				OnRequestFile: func(ctx app.Context, path, ref string) {
+					a.requestFile(ctx, path, ref)
+				},
+			},
+		),
 	)
 }
