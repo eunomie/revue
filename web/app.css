@@ -18,6 +18,16 @@
     --bg-comment: #e8e1cb;
     --color-comment-border: #268bd2;
     --bg-input: #fdf6e3;
+    --syn-keyword: #859900;
+    --syn-string: #2aa198;
+    --syn-comment: #93a1a1;
+    --syn-number: #d33682;
+    --syn-function: #268bd2;
+    --syn-name: #657b83;
+    --syn-constant: #b58900;
+    --syn-operator: #657b83;
+    --syn-punctuation: #657b83;
+    --syn-decorator: #cb4b16;
 }
 
 /* Theme: Darcula */
@@ -39,6 +49,16 @@
     --bg-comment: #344038;
     --color-comment-border: #6897bb;
     --bg-input: #2b2b2b;
+    --syn-keyword: #cc7832;
+    --syn-string: #6a8759;
+    --syn-comment: #808080;
+    --syn-number: #6897bb;
+    --syn-function: #ffc66d;
+    --syn-name: #a9b7c6;
+    --syn-constant: #9876aa;
+    --syn-operator: #a9b7c6;
+    --syn-punctuation: #a9b7c6;
+    --syn-decorator: #bbb529;
 }
 
 /* Follow system preference when no explicit theme is set */
@@ -61,6 +81,16 @@
         --bg-comment: #344038;
         --color-comment-border: #6897bb;
         --bg-input: #2b2b2b;
+        --syn-keyword: #cc7832;
+        --syn-string: #6a8759;
+        --syn-comment: #808080;
+        --syn-number: #6897bb;
+        --syn-function: #ffc66d;
+        --syn-name: #a9b7c6;
+        --syn-constant: #9876aa;
+        --syn-operator: #a9b7c6;
+        --syn-punctuation: #a9b7c6;
+        --syn-decorator: #bbb529;
     }
 }
 
@@ -618,4 +648,35 @@ body {
 .search-highlight {
     background: rgba(255, 200, 0, 0.4);
     border-radius: 2px;
+}
+
+/* Syntax highlighting */
+.syn-kw { color: var(--syn-keyword); }
+.syn-str { color: var(--syn-string); }
+.syn-cmt { color: var(--syn-comment); font-style: italic; }
+.syn-num { color: var(--syn-number); }
+.syn-fn { color: var(--syn-function); }
+.syn-name { color: var(--syn-name); }
+.syn-const { color: var(--syn-constant); }
+.syn-op { color: var(--syn-operator); }
+.syn-punc { color: var(--syn-punctuation); }
+.syn-dec { color: var(--syn-decorator); }
+
+/* Word-level diff highlighting */
+.word-add {
+    background: rgba(133, 153, 0, 0.3);
+    border-radius: 2px;
+}
+
+.word-del {
+    background: rgba(220, 50, 47, 0.3);
+    border-radius: 2px;
+}
+
+[data-theme="dark"] .word-add {
+    background: rgba(106, 135, 89, 0.5);
+}
+
+[data-theme="dark"] .word-del {
+    background: rgba(204, 120, 50, 0.5);
 }

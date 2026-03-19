@@ -100,7 +100,10 @@ func (ud *UnifiedDiff) renderLine(line models.Line, idx int) app.UI {
 	return app.Div().Class(lineClass).Body(
 		app.Span().Class("diff-line-num").Text(oldNum),
 		app.Span().Class("diff-line-num").Text(newNum),
-		ud.renderLineContent(prefix+line.Content),
+		app.Span().Class("diff-line-content").Body(
+			app.Text(prefix),
+			ud.renderTokens(line.Content, line.Tokens, line.WordTokens),
+		),
 		app.Span().
 			Class("add-comment-btn").
 			Text("+").
@@ -113,14 +116,43 @@ func (ud *UnifiedDiff) renderLine(line models.Line, idx int) app.UI {
 	)
 }
 
-func (ud *UnifiedDiff) renderLineContent(text string) app.UI {
-	if ud.SearchQuery == "" {
-		return app.Span().Class("diff-line-content").Text(text)
+func (ud *UnifiedDiff) renderTokens(text string, tokens []models.Token, wordTokens []models.Token) app.UI {
+	// Word tokens take precedence (show character-level changes)
+	if len(wordTokens) > 0 && ud.SearchQuery == "" {
+		var parts []app.UI
+		for _, tok := range wordTokens {
+			if tok.Type != "" {
+				parts = append(parts, app.Span().Class(tok.Type).Text(tok.Value))
+			} else {
+				parts = append(parts, app.Text(tok.Value))
+			}
+		}
+		return app.Span().Body(parts...)
 	}
+	// Syntax tokens
+	if len(tokens) > 0 && ud.SearchQuery == "" {
+		var parts []app.UI
+		for _, tok := range tokens {
+			if tok.Type != "" {
+				parts = append(parts, app.Span().Class(tok.Type).Text(tok.Value))
+			} else {
+				parts = append(parts, app.Text(tok.Value))
+			}
+		}
+		return app.Span().Body(parts...)
+	}
+	// Search or plain
+	if ud.SearchQuery != "" {
+		return ud.renderSearchHighlight(text)
+	}
+	return app.Text(text)
+}
+
+func (ud *UnifiedDiff) renderSearchHighlight(text string) app.UI {
 	lower := strings.ToLower(text)
 	query := strings.ToLower(ud.SearchQuery)
 	if !strings.Contains(lower, query) {
-		return app.Span().Class("diff-line-content").Text(text)
+		return app.Text(text)
 	}
 
 	var parts []app.UI
@@ -139,5 +171,5 @@ func (ud *UnifiedDiff) renderLineContent(text string) app.UI {
 		parts = append(parts, app.Span().Class("search-highlight").Text(remaining[idx:idx+len(ud.SearchQuery)]))
 		remaining = remaining[idx+len(ud.SearchQuery):]
 	}
-	return app.Span().Class("diff-line-content").Body(parts...)
+	return app.Span().Body(parts...)
 }

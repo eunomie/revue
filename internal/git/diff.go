@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/eunomie/revue/internal/highlight"
 	"github.com/eunomie/revue/internal/models"
 )
 
@@ -164,7 +165,67 @@ func GetFileDiff(ctx context.Context, repoDir, base, filePath string, commitSHAs
 	if len(files) == 0 {
 		return nil, fmt.Errorf("no diff found for %s", filePath)
 	}
+	HighlightDiff(files)
+	ComputeWordDiffs(files)
 	return &files[0], nil
+}
+
+// HighlightDiff adds syntax tokens to each line in the diff.
+func HighlightDiff(files []models.DiffFile) {
+	for i := range files {
+		for j := range files[i].Hunks {
+			for k := range files[i].Hunks[j].Lines {
+				line := &files[i].Hunks[j].Lines[k]
+				line.Tokens = highlight.Tokenize(files[i].Path, line.Content)
+			}
+		}
+	}
+}
+
+// ComputeWordDiffs adds word-level diff tokens for paired del/add lines.
+func ComputeWordDiffs(files []models.DiffFile) {
+	for i := range files {
+		for j := range files[i].Hunks {
+			hunk := &files[i].Hunks[j]
+			// Find paired del/add sequences
+			k := 0
+			for k < len(hunk.Lines) {
+				// Collect consecutive del lines
+				delStart := k
+				for k < len(hunk.Lines) && hunk.Lines[k].Type == "del" {
+					k++
+				}
+				delEnd := k
+				// Collect consecutive add lines
+				addStart := k
+				for k < len(hunk.Lines) && hunk.Lines[k].Type == "add" {
+					k++
+				}
+				addEnd := k
+
+				// Pair them up
+				delCount := delEnd - delStart
+				addCount := addEnd - addStart
+				pairs := delCount
+				if addCount < pairs {
+					pairs = addCount
+				}
+				for p := 0; p < pairs; p++ {
+					oldTokens, newTokens := highlight.WordDiff(
+						hunk.Lines[delStart+p].Content,
+						hunk.Lines[addStart+p].Content,
+					)
+					hunk.Lines[delStart+p].WordTokens = oldTokens
+					hunk.Lines[addStart+p].WordTokens = newTokens
+				}
+
+				// Move past any non-del/add lines
+				if k == delStart {
+					k++
+				}
+			}
+		}
+	}
 }
 
 // sortCommitsByTopology returns the given SHAs sorted newest-first using git log.

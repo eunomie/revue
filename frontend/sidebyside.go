@@ -165,7 +165,9 @@ func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string, pairId
 
 	children := []app.UI{
 		app.Span().Class("diff-line-num").Text(num),
-		sbs.renderLineContent(line.Content),
+		app.Span().Class("diff-line-content").Body(
+			sbs.renderTokens(line.Content, line.Tokens, line.WordTokens),
+		),
 	}
 
 	// Add comment button — show on right side, or left side for delete-only pairs
@@ -187,14 +189,43 @@ func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string, pairId
 	return app.Div().Class(lineClass).Body(children...)
 }
 
-func (sbs *SideBySideDiff) renderLineContent(text string) app.UI {
-	if sbs.SearchQuery == "" {
-		return app.Span().Class("diff-line-content").Text(text)
+func (sbs *SideBySideDiff) renderTokens(text string, tokens []models.Token, wordTokens []models.Token) app.UI {
+	// Word tokens take precedence (show character-level changes)
+	if len(wordTokens) > 0 && sbs.SearchQuery == "" {
+		var parts []app.UI
+		for _, tok := range wordTokens {
+			if tok.Type != "" {
+				parts = append(parts, app.Span().Class(tok.Type).Text(tok.Value))
+			} else {
+				parts = append(parts, app.Text(tok.Value))
+			}
+		}
+		return app.Span().Body(parts...)
 	}
+	// Syntax tokens
+	if len(tokens) > 0 && sbs.SearchQuery == "" {
+		var parts []app.UI
+		for _, tok := range tokens {
+			if tok.Type != "" {
+				parts = append(parts, app.Span().Class(tok.Type).Text(tok.Value))
+			} else {
+				parts = append(parts, app.Text(tok.Value))
+			}
+		}
+		return app.Span().Body(parts...)
+	}
+	// Search or plain
+	if sbs.SearchQuery != "" {
+		return sbs.renderSearchHighlight(text)
+	}
+	return app.Text(text)
+}
+
+func (sbs *SideBySideDiff) renderSearchHighlight(text string) app.UI {
 	lower := strings.ToLower(text)
 	query := strings.ToLower(sbs.SearchQuery)
 	if !strings.Contains(lower, query) {
-		return app.Span().Class("diff-line-content").Text(text)
+		return app.Text(text)
 	}
 
 	var parts []app.UI
@@ -213,5 +244,5 @@ func (sbs *SideBySideDiff) renderLineContent(text string) app.UI {
 		parts = append(parts, app.Span().Class("search-highlight").Text(remaining[idx:idx+len(sbs.SearchQuery)]))
 		remaining = remaining[idx+len(sbs.SearchQuery):]
 	}
-	return app.Span().Class("diff-line-content").Body(parts...)
+	return app.Span().Body(parts...)
 }

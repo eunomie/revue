@@ -28,12 +28,20 @@ type Summary struct {
 	Files    []FileStat `json:"files"`
 }
 
+// Token represents a syntax-highlighted portion of a line.
+type Token struct {
+	Type  string `json:"type,omitempty"` // CSS class (empty = plain text)
+	Value string `json:"value"`
+}
+
 // Line represents a single line in a diff hunk.
 type Line struct {
-	Type    string `json:"type"` // "context", "add", "del"
-	Content string `json:"content"`
-	OldNum  int    `json:"oldNum,omitempty"` // line number in base
-	NewNum  int    `json:"newNum,omitempty"` // line number in head
+	Type       string  `json:"type"`                 // "context", "add", "del"
+	Content    string  `json:"content"`
+	Tokens     []Token `json:"tokens,omitempty"`      // syntax-highlighted tokens
+	WordTokens []Token `json:"wordTokens,omitempty"`  // word-level diff tokens
+	OldNum     int     `json:"oldNum,omitempty"`      // line number in base
+	NewNum     int     `json:"newNum,omitempty"`      // line number in head
 }
 
 // Hunk represents a diff hunk.
