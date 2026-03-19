@@ -170,7 +170,7 @@ body {
 
 /* Sidebar */
 .sidebar {
-    width: 260px;
+    width: 300px;
     background: var(--bg-sidebar);
     border-right: 1px solid var(--border);
     display: flex;
@@ -185,14 +185,19 @@ body {
 }
 
 .sidebar-section {
-    padding: 8px;
+    padding: 12px;
+}
+
+.sidebar-section + .sidebar-section {
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
 }
 
 .sidebar-section-title {
     font-weight: bold;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-emphasis);
-    margin-bottom: 6px;
+    margin-bottom: 8px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -201,13 +206,13 @@ body {
 /* Filter input */
 .filter-input {
     width: 100%;
-    padding: 4px 8px;
+    padding: 6px 10px;
     background: var(--bg-input);
     border: 1px solid var(--border);
     border-radius: 3px;
     color: var(--text-primary);
-    font-size: 12px;
-    margin-bottom: 8px;
+    font-size: 13px;
+    margin-bottom: 10px;
 }
 
 .filter-input::placeholder {
@@ -218,11 +223,11 @@ body {
 .file-tree-item {
     display: flex;
     align-items: center;
-    padding: 2px 4px;
-    font-size: 12px;
+    padding: 4px 6px;
+    font-size: 13px;
     cursor: pointer;
-    border-radius: 3px;
-    gap: 4px;
+    border-radius: 4px;
+    gap: 5px;
 }
 
 .file-tree-item:hover {
@@ -244,6 +249,13 @@ body {
 .file-status.modified { color: var(--color-add); }
 .file-status.renamed { color: var(--color-link); }
 
+.file-icon {
+    font-size: 16px;
+    margin-right: 4px;
+    vertical-align: middle;
+    color: var(--text-secondary);
+}
+
 .file-stats {
     margin-left: auto;
     font-size: 11px;
@@ -257,9 +269,9 @@ body {
 
 /* Commit list */
 .commit-item {
-    padding: 4px 6px;
-    font-size: 11px;
-    border-radius: 3px;
+    padding: 6px 8px;
+    font-size: 12px;
+    border-radius: 4px;
     cursor: pointer;
     display: flex;
     align-items: flex-start;
@@ -412,18 +424,22 @@ body {
     overflow-x: hidden;
 }
 
-.side-by-side .sbs-side {
+.sbs-side {
     flex: 1;
     min-width: 0;
     overflow-x: auto;
 }
 
-.side-by-side .sbs-side:first-child {
+.sbs-side:first-child {
     border-right: 1px solid var(--border);
 }
 
-.side-by-side .sbs-side .diff-line {
+.sbs-side .diff-line {
     min-width: fit-content;
+}
+
+.sbs-placeholder {
+    background: var(--bg-sidebar);
 }
 
 .side-label {
@@ -509,12 +525,13 @@ body {
     text-decoration: underline;
 }
 
-/* Checkbox / tri-state */
+/* Checkbox / tri-state (material icon) */
 .tree-checkbox {
-    width: 14px;
-    height: 14px;
+    font-size: 18px;
     cursor: pointer;
-    accent-color: var(--color-link);
+    color: var(--color-link);
+    user-select: none;
+    line-height: 1;
 }
 
 /* Scrollbar styling */

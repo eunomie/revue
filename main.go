@@ -64,6 +64,7 @@ func main() {
 		Name:  "Revue",
 		Title: "Revue — Local Code Review",
 		Styles: []string{
+			"https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0",
 			"/web/app.css",
 		},
 	}

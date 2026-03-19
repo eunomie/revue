@@ -184,40 +184,41 @@ func fileIcon(path string) string {
 	ext := strings.ToLower(filepath.Ext(path))
 	switch ext {
 	case ".go":
-		return "🔵"
-	case ".js", ".mjs", ".cjs":
-		return "🟡"
-	case ".ts", ".tsx":
-		return "🔷"
+		return "code"
+	case ".js", ".mjs", ".cjs", ".ts", ".tsx":
+		return "javascript"
 	case ".py":
-		return "🐍"
-	case ".rs":
-		return "🦀"
+		return "code"
+	case ".rs", ".c", ".cpp", ".h", ".hpp":
+		return "code"
 	case ".rb":
-		return "💎"
+		return "code"
 	case ".java", ".kt":
-		return "☕"
+		return "coffee"
 	case ".css", ".scss", ".less":
-		return "🎨"
+		return "palette"
 	case ".html", ".htm", ".tmpl":
-		return "🌐"
+		return "language"
 	case ".json", ".yaml", ".yml", ".toml":
-		return "📋"
+		return "data_object"
 	case ".md", ".txt", ".rst":
-		return "📝"
+		return "description"
 	case ".sh", ".bash", ".zsh":
-		return "🔧"
+		return "terminal"
 	case ".sql":
-		return "🗄️"
+		return "storage"
 	case ".proto":
-		return "📡"
-	case ".dockerfile":
-		return "🐳"
+		return "hub"
+	case ".mod", ".sum":
+		return "package_2"
 	default:
-		if strings.HasSuffix(path, "Dockerfile") || strings.HasSuffix(path, "Makefile") {
-			return "🔧"
+		if strings.HasSuffix(path, "Dockerfile") {
+			return "deployed_code"
 		}
-		return "📄"
+		if strings.HasSuffix(path, "Makefile") {
+			return "build"
+		}
+		return "draft"
 	}
 }
 
@@ -241,13 +242,16 @@ func (ft *FileTree) renderNode(node *TreeNode, depth int) app.UI {
 				Style("padding-left", fmt.Sprintf("%dpx", indent)).
 				Body(
 					ft.renderCheckbox(state, func() {
-						newState := state != "all"
+						// Compute state at click time from the live map, not the captured render-time value
+						currentState := checkState(node, ft.Visible)
+						newState := currentState != "all"
 						paths := allFilePaths(node)
 						if ft.OnToggleVisible != nil {
 							ft.OnToggleVisible(paths, newState)
 						}
 					}),
-					app.Span().Text("📁 "+node.Name),
+					app.Span().Class("material-symbols-outlined file-icon").Text("folder"),
+				app.Span().Text(node.Name),
 				),
 			app.Div().Body(
 				app.Range(node.Children).Slice(func(i int) app.UI {
@@ -268,7 +272,7 @@ func (ft *FileTree) renderNode(node *TreeNode, depth int) app.UI {
 				}
 			}),
 			app.Span().Class("file-status", statusClass(file.Status)).Text(file.Status),
-			app.Span().Style("margin-right", "4px").Text(fileIcon(node.Path)),
+			app.Span().Class("material-symbols-outlined file-icon").Text(fileIcon(node.Path)),
 			app.Span().
 				Style("cursor", "pointer").
 				Text(node.Name).
@@ -292,22 +296,18 @@ func (ft *FileTree) renderNode(node *TreeNode, depth int) app.UI {
 }
 
 func (ft *FileTree) renderCheckbox(state string, onClick func()) app.UI {
-	cb := app.Input().
-		Class("tree-checkbox").
-		Type("checkbox").
+	icon := "check_box_outline_blank"
+	if state == "all" {
+		icon = "check_box"
+	} else if state == "mixed" {
+		icon = "indeterminate_check_box"
+	}
+	return app.Span().
+		Class("material-symbols-outlined tree-checkbox").
+		Text(icon).
 		OnClick(func(ctx app.Context, e app.Event) {
 			onClick()
 		})
-
-	switch state {
-	case "all":
-		cb = cb.Checked(true)
-	case "mixed":
-		cb = cb.Checked(false) // will need JS to set indeterminate
-	default:
-		cb = cb.Checked(false)
-	}
-	return cb
 }
 
 func (ft *FileTree) dirMatchesFilter(node *TreeNode) bool {

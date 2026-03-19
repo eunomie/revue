@@ -32,7 +32,6 @@ type sidePair struct {
 }
 
 func (sbs *SideBySideDiff) Render() app.UI {
-	// Build pairs with global indices
 	var allPairs []sidePair
 	idx := 0
 	for _, hunk := range sbs.Hunks {
@@ -40,13 +39,13 @@ func (sbs *SideBySideDiff) Render() app.UI {
 		allPairs = append(allPairs, pairs...)
 	}
 
-	// Build left and right columns independently
+	// Build two columns with the exact same number of elements
 	var leftLines, rightLines []app.UI
 	for _, p := range allPairs {
 		leftLines = append(leftLines, sbs.renderSideLine(p.Left, "left", p.Index))
-		rightEls := []app.UI{sbs.renderSideLine(p.Right, "right", p.Index)}
+		rightLines = append(rightLines, sbs.renderSideLine(p.Right, "right", p.Index))
 
-		// Comment form goes below the right-side line
+		// Comment form in the right column (breaks alignment temporarily, like GitHub)
 		if sbs.ActiveCommentLine > 0 && p.Index == sbs.ActiveCommentLine {
 			commentLine := p.Right
 			if commentLine == nil {
@@ -57,7 +56,7 @@ func (sbs *SideBySideDiff) Render() app.UI {
 				if commentLineNum == 0 {
 					commentLineNum = commentLine.OldNum
 				}
-				rightEls = append(rightEls, &NewCommentForm{
+				rightLines = append(rightLines, &NewCommentForm{
 					FilePath:  sbs.FilePath,
 					StartLine: commentLineNum,
 					EndLine:   commentLineNum,
@@ -75,8 +74,6 @@ func (sbs *SideBySideDiff) Render() app.UI {
 				})
 			}
 		}
-
-		rightLines = append(rightLines, app.Div().Body(rightEls...))
 	}
 
 	return app.Div().Class("diff-content side-by-side").Body(
@@ -140,9 +137,11 @@ func (sbs *SideBySideDiff) buildPairs(hunk models.Hunk, idx *int) []sidePair {
 
 func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string, pairIdx int) app.UI {
 	if line == nil {
-		return app.Div().Class("diff-line").Body(
+		// Empty placeholder line — use \u00a0 (non-breaking space) to ensure
+		// the line has the same height as a real line for vertical alignment
+		return app.Div().Class("diff-line sbs-placeholder").Body(
 			app.Span().Class("diff-line-num").Text(""),
-			app.Span().Class("diff-line-content").Text(""),
+			app.Span().Class("diff-line-content").Text("\u00a0"),
 		)
 	}
 
