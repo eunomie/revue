@@ -1,10 +1,25 @@
 package frontend
 
 import (
+	"bytes"
+
 	"github.com/maxence-charriere/go-app/v10/pkg/app"
+	"github.com/yuin/goldmark"
 
 	"github.com/eunomie/revue/internal/models"
 )
+
+// renderMarkdown converts markdown text to HTML wrapped in a single <div>.
+// The wrapping div is needed because go-app's app.Raw() only renders the first
+// root element, and goldmark produces multiple sibling elements (e.g. <p>...<p>).
+// Goldmark's default config strips raw HTML tags, preventing XSS.
+func renderMarkdown(text string) string {
+	var buf bytes.Buffer
+	if err := goldmark.Convert([]byte(text), &buf); err != nil {
+		return "<div>" + text + "</div>"
+	}
+	return "<div>" + buf.String() + "</div>"
+}
 
 // InlineComment renders a comment attached to diff lines.
 type InlineComment struct {
@@ -36,7 +51,9 @@ func (ic *InlineComment) Render() app.UI {
 				return app.Span().Class("comment-resolved-badge").Text("Resolved")
 			}),
 		),
-		app.Div().Class("comment-body").Text(ic.Comment.Body),
+		app.Div().Class("comment-body").Body(
+			app.Raw(renderMarkdown(ic.Comment.Body)),
+		),
 		app.Div().Class("comment-actions").Body(
 			app.Button().Class("toolbar-btn").Text("Edit").
 				OnClick(func(ctx app.Context, e app.Event) {
