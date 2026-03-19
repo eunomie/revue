@@ -14,13 +14,20 @@ Revue gives you that review UI locally. Mark files as reviewed, leave comments f
 
 ## Features
 
-- **Unified and side-by-side diff views** — toggle between them from the toolbar
-- **File tree with checkboxes** — filter which files to review, with tri-state directory checkboxes
+- **Unified and side-by-side diff views** — toggle between them from the toolbar or with `u`/`s` keys
+- **Syntax highlighting** — language-aware colorization powered by [Chroma](https://github.com/alecthomas/chroma)
+- **Word-level diff highlighting** — see exactly which characters changed within a line
+- **File tree with checkboxes** — filter which files to review, with tri-state directory checkboxes and file type icons
 - **Commit filtering** — select specific commits to narrow the diff
-- **Review tracking** — mark files as reviewed; state persists across sessions via localStorage
-- **Inline comments** — click any diff line to add a comment; resolve, edit, or delete them
+- **Review tracking** — mark files as reviewed with a progress bar; state persists across sessions
+- **Inline comments** — click any diff line to add a comment with markdown support; resolve, edit, or delete them
 - **Markdown export** — export all active comments with their code context
+- **Search** — search across all diffs with highlighted matches (`/` to open)
+- **Keyboard shortcuts** — `e`/`E` expand/collapse all, `u`/`s` switch views, `?` for help
 - **Solarized Light + Darcula themes** — follows your system preference, with manual toggle
+- **Adjustable code font size** — S/M/L toggle in the toolbar
+- **Sticky file headers** — current file header stays pinned while scrolling
+- **Docker support** — run in a container with mounted repos
 - **Stateless backend** — all review state lives in your browser
 
 <details>
@@ -77,7 +84,7 @@ Then open [http://localhost:8080](http://localhost:8080).
 ### Docker
 
 ```bash
-# Mount your repo and review a worktree
+# Mount your repo and review
 docker run --rm -p 8080:8080 \
   -v ./my-repo:/src/my-repo \
   revue my-repo --base main
@@ -89,22 +96,32 @@ docker run --rm -p 8080:8080 \
   revue dagger-worktrees/my-feature
 ```
 
+### Keyboard shortcuts
+
+| Key | Action |
+|-----|--------|
+| `e` / `Shift+E` | Expand / Collapse all files |
+| `u` / `s` | Unified / Side-by-side mode |
+| `/` | Search within diffs |
+| `?` | Show help overlay |
+| `Esc` | Close overlays |
+
 ## How it works
 
 Revue is a single Go binary that serves a WebAssembly frontend built with [go-app](https://github.com/maxence-charriere/go-app).
 
-- **Backend** — Shells out to `git` to compute diffs, list commits, and read files. Exposes a JSON API. Completely stateless.
-- **Frontend** — Go compiled to WASM, running in your browser. Handles rendering, interactions, and persists review state (comments, reviewed files) in localStorage.
+- **Backend** — Shells out to `git` to compute diffs, list commits, and read files. Uses [Chroma](https://github.com/alecthomas/chroma) for syntax highlighting and an LCS algorithm for word-level diffs. Exposes a JSON API. Completely stateless.
+- **Frontend** — Go compiled to WASM, running in your browser. Handles rendering, interactions, and persists review state (comments, reviewed files) in localStorage. Comments support markdown via [goldmark](https://github.com/yuin/goldmark).
 
 ```
 Browser (WASM)                    Go Backend
 ┌────────────────────────┐         ┌──────────────────────┐
 │ File tree + filters    │  fetch  │ GET /api/summary     │
 │ Diff renderers         │ ◄─────► │ GET /api/diff?file=  │
-│ Comments (localStorage)│         │ GET /api/file?path=  │
-│ Theme management       │         │                      │
-└────────────────────────┘         │   git diff / log     │
-                                   └──────────────────────┘
+│ Syntax highlighting    │         │ GET /api/file?path=  │
+│ Comments (localStorage)│         │                      │
+│ Theme management       │         │   git + chroma       │
+└────────────────────────┘         └──────────────────────┘
 ```
 
 ## Development
