@@ -12,23 +12,30 @@ import (
 // SideBySideDiff renders a file diff in side-by-side format.
 type SideBySideDiff struct {
 	app.Compo
-	Hunks    []models.Hunk
-	BaseName string
-	HeadName string
-	FilePath string
+	Hunks       []models.Hunk
+	BaseName    string
+	HeadName    string
+	FilePath    string
 	SearchQuery string
+	Comments    []models.Comment
 
 	ActiveCommentLine int
 	OnLineClick       func(lineIdx int)
 	OnAddComment      func(startLine, endLine int, snippet, body string)
 	OnCancelComment   func()
+	OnEditComment     func(id, body string)
+	OnDeleteComment   func(id string)
+	OnResolveComment  func(id string)
+	OnStartEdit       func(id string)
+	OnCancelEdit      func()
+	EditingCommentID  string
 }
 
 // sidePair represents aligned left/right lines.
 type sidePair struct {
 	Left  *models.Line
 	Right *models.Line
-	Index int // global line index for comment matching
+	Index int
 }
 
 func (sbs *SideBySideDiff) Render() app.UI {
@@ -39,53 +46,89 @@ func (sbs *SideBySideDiff) Render() app.UI {
 		allPairs = append(allPairs, pairs...)
 	}
 
-	// Build two columns with the exact same number of elements
-	var leftLines, rightLines []app.UI
-	for _, p := range allPairs {
-		leftLines = append(leftLines, sbs.renderSideLine(p.Left, "left", p.Index))
-		rightLines = append(rightLines, sbs.renderSideLine(p.Right, "right", p.Index))
+	// Render as a CSS Grid with 2 columns. Each pair produces one grid row
+	// (left cell + right cell). Grid rows auto-size to the tallest cell,
+	// so comments on the right keep the left side aligned.
+	var gridItems []app.UI
 
-		// Comment form in the right column (breaks alignment temporarily, like GitHub)
-		if sbs.ActiveCommentLine > 0 && p.Index == sbs.ActiveCommentLine {
-			commentLine := p.Right
-			if commentLine == nil {
-				commentLine = p.Left
+	// Header row
+	gridItems = append(gridItems,
+		app.Div().Class("sbs-cell sbs-left side-label").Text("BASE ("+sbs.BaseName+")"),
+		app.Div().Class("sbs-cell sbs-right side-label").Text("HEAD ("+sbs.HeadName+")"),
+	)
+
+	for _, p := range allPairs {
+		leftContent := []app.UI{sbs.renderSideLine(p.Left, "left", p.Index)}
+		rightContent := []app.UI{sbs.renderSideLine(p.Right, "right", p.Index)}
+
+		// Determine line number for comment matching
+		lineNum := 0
+		commentLine := p.Right
+		if commentLine == nil {
+			commentLine = p.Left
+		}
+		if commentLine != nil {
+			lineNum = commentLine.NewNum
+			if lineNum == 0 {
+				lineNum = commentLine.OldNum
 			}
-			if commentLine != nil {
-				commentLineNum := commentLine.NewNum
-				if commentLineNum == 0 {
-					commentLineNum = commentLine.OldNum
-				}
-				rightLines = append(rightLines, &NewCommentForm{
-					FilePath:  sbs.FilePath,
-					StartLine: commentLineNum,
-					EndLine:   commentLineNum,
-					Snippet:   commentLine.Content,
-					OnSubmit: func(filePath string, startLine, endLine int, snippetVal, body string) {
-						if sbs.OnAddComment != nil {
-							sbs.OnAddComment(startLine, endLine, snippetVal, body)
+		}
+
+		// Render existing comments
+		for _, c := range sbs.Comments {
+			if c.StartLine == lineNum {
+				comment := c
+				rightContent = append(rightContent, &InlineComment{
+					Comment: comment,
+					Editing: sbs.EditingCommentID == comment.ID,
+					OnSave: func(id, body string) {
+						if sbs.OnEditComment != nil {
+							sbs.OnEditComment(id, body)
 						}
 					},
-					OnCancel: func() {
-						if sbs.OnCancelComment != nil {
-							sbs.OnCancelComment()
+					OnDelete: func(id string) {
+						if sbs.OnDeleteComment != nil {
+							sbs.OnDeleteComment(id)
 						}
 					},
+					OnResolve: func(id string) {
+						if sbs.OnResolveComment != nil {
+							sbs.OnResolveComment(id)
+						}
+					},
+					OnStartEdit:  sbs.OnStartEdit,
+					OnCancelEdit: sbs.OnCancelEdit,
 				})
 			}
 		}
+
+		// New comment form
+		if sbs.ActiveCommentLine > 0 && p.Index == sbs.ActiveCommentLine && commentLine != nil {
+			rightContent = append(rightContent, &NewCommentForm{
+				FilePath:  sbs.FilePath,
+				StartLine: lineNum,
+				EndLine:   lineNum,
+				Snippet:   commentLine.Content,
+				OnSubmit: func(filePath string, startLine, endLine int, snippetVal, body string) {
+					if sbs.OnAddComment != nil {
+						sbs.OnAddComment(startLine, endLine, snippetVal, body)
+					}
+				},
+				OnCancel: func() {
+					if sbs.OnCancelComment != nil {
+						sbs.OnCancelComment()
+					}
+				},
+			})
+		}
+
+		gridItems = append(gridItems,
+			app.Div().Class("sbs-cell sbs-left").Body(leftContent...),
+			app.Div().Class("sbs-cell sbs-right").Body(rightContent...),
+		)
 	}
 
-	return app.Div().Class("diff-content side-by-side").Body(
-		app.Div().Class("sbs-side").Body(
-			app.Div().Class("side-label").Text("BASE ("+sbs.BaseName+")"),
-			app.Div().Body(leftLines...),
-		),
-		app.Div().Class("sbs-side").Body(
-			app.Div().Class("side-label").Text("HEAD ("+sbs.HeadName+")"),
-			app.Div().Body(rightLines...),
-		),
-	)
+	return app.Div().Class("diff-content sbs-grid").Body(gridItems...)
 }
 
 func (sbs *SideBySideDiff) buildPairs(hunk models.Hunk, idx *int) []sidePair {
@@ -137,8 +180,6 @@ func (sbs *SideBySideDiff) buildPairs(hunk models.Hunk, idx *int) []sidePair {
 
 func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string, pairIdx int) app.UI {
 	if line == nil {
-		// Empty placeholder line — use \u00a0 (non-breaking space) to ensure
-		// the line has the same height as a real line for vertical alignment
 		return app.Div().Class("diff-line sbs-placeholder").Body(
 			app.Span().Class("diff-line-num").Text(""),
 			app.Span().Class("diff-line-content").Text("\u00a0"),
@@ -169,7 +210,6 @@ func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string, pairId
 		),
 	}
 
-	// Add comment button — show on right side, or left side for delete-only pairs
 	if side == "right" || (side == "left" && line.Type == "del") {
 		capturedIdx := pairIdx
 		children = append(children,
@@ -189,7 +229,6 @@ func (sbs *SideBySideDiff) renderSideLine(line *models.Line, side string, pairId
 }
 
 func (sbs *SideBySideDiff) renderTokens(text string, tokens []models.Token, wordTokens []models.Token) app.UI {
-	// Word tokens take precedence (show character-level changes)
 	if len(wordTokens) > 0 && sbs.SearchQuery == "" {
 		var parts []app.UI
 		for _, tok := range wordTokens {
@@ -201,7 +240,6 @@ func (sbs *SideBySideDiff) renderTokens(text string, tokens []models.Token, word
 		}
 		return app.Span().Body(parts...)
 	}
-	// Syntax tokens
 	if len(tokens) > 0 && sbs.SearchQuery == "" {
 		var parts []app.UI
 		for _, tok := range tokens {
@@ -213,7 +251,6 @@ func (sbs *SideBySideDiff) renderTokens(text string, tokens []models.Token, word
 		}
 		return app.Span().Body(parts...)
 	}
-	// Search or plain
 	if sbs.SearchQuery != "" {
 		return sbs.renderSearchHighlight(text)
 	}

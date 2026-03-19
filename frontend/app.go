@@ -33,6 +33,7 @@ type App struct {
 	commentFormFile    string
 	commentFormLine    int
 	commentFormSnippet string
+	editingCommentID   string
 	codeFontSize       CodeFontSize
 	showHelp           bool
 	showSearch         bool
@@ -208,10 +209,45 @@ func (a *App) addComment(filePath string, startLine, endLine int, snippet, body 
 		UpdatedAt:   time.Now().Unix(),
 	}
 	a.comments = append(a.comments, comment)
-	SaveComments(a.summary.RepoPath, a.summary.Branch, a.comments)
-	// Clear comment form
+	a.saveComments()
 	a.commentFormFile = ""
 	a.commentFormLine = 0
+}
+
+func (a *App) editComment(id, body string) {
+	for i := range a.comments {
+		if a.comments[i].ID == id {
+			a.comments[i].Body = body
+			a.comments[i].UpdatedAt = time.Now().Unix()
+			break
+		}
+	}
+	a.saveComments()
+}
+
+func (a *App) deleteComment(id string) {
+	filtered := a.comments[:0]
+	for _, c := range a.comments {
+		if c.ID != id {
+			filtered = append(filtered, c)
+		}
+	}
+	a.comments = filtered
+	a.saveComments()
+}
+
+func (a *App) resolveComment(id string) {
+	for i := range a.comments {
+		if a.comments[i].ID == id {
+			a.comments[i].Resolved = !a.comments[i].Resolved
+			break
+		}
+	}
+	a.saveComments()
+}
+
+func (a *App) saveComments() {
+	SaveComments(a.summary.RepoPath, a.summary.Branch, a.comments)
 }
 
 // onGlobalKeyDown handles keyboard shortcuts from the raw JS event listener.
@@ -500,6 +536,23 @@ func (a *App) Render() app.UI {
 					a.commentFormFile = ""
 					a.commentFormLine = 0
 				},
+				OnEditComment: func(id, body string) {
+					a.editComment(id, body)
+					a.editingCommentID = ""
+				},
+				OnDeleteComment: func(id string) {
+					a.deleteComment(id)
+				},
+				OnResolveComment: func(id string) {
+					a.resolveComment(id)
+				},
+				OnStartEdit: func(id string) {
+					a.editingCommentID = id
+				},
+				OnCancelEdit: func() {
+					a.editingCommentID = ""
+				},
+				EditingCommentID:  a.editingCommentID,
 				ActiveCommentFile: a.commentFormFile,
 				ActiveCommentLine: a.commentFormLine,
 			},

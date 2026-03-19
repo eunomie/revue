@@ -29,6 +29,12 @@ type FileDiffView struct {
 	OnLineClick      func(filePath string, lineNum int, snippet string)
 	OnAddComment     func(filePath string, startLine, endLine int, snippet, body string)
 	OnCancelComment  func()
+	OnEditComment    func(id, body string)
+	OnDeleteComment  func(id string)
+	OnResolveComment func(id string)
+	OnStartEdit      func(id string)
+	OnCancelEdit     func()
+	EditingCommentID string
 }
 
 func (fd *FileDiffView) Render() app.UI {
@@ -106,6 +112,7 @@ func (fd *FileDiffView) renderDiff() app.UI {
 			HeadName:          fd.HeadName,
 			FilePath:          fd.FileStat.Path,
 			SearchQuery:       fd.SearchQuery,
+			Comments:          fd.Comments,
 			ActiveCommentLine: fd.ActiveCommentLine,
 			OnLineClick: func(lineIdx int) {
 				if fd.OnLineClick != nil {
@@ -122,12 +129,19 @@ func (fd *FileDiffView) renderDiff() app.UI {
 					fd.OnCancelComment()
 				}
 			},
+			OnEditComment:    fd.OnEditComment,
+			OnDeleteComment:  fd.OnDeleteComment,
+			OnResolveComment: fd.OnResolveComment,
+			OnStartEdit:      fd.OnStartEdit,
+			OnCancelEdit:     fd.OnCancelEdit,
+			EditingCommentID: fd.EditingCommentID,
 		}
 	default:
 		return &UnifiedDiff{
 			Hunks:             fd.Diff.Hunks,
 			FilePath:          fd.FileStat.Path,
 			SearchQuery:       fd.SearchQuery,
+			Comments:          fd.Comments,
 			ActiveCommentLine: fd.ActiveCommentLine,
 			OnLineClick: func(lineIdx int) {
 				if fd.OnLineClick != nil {
@@ -144,6 +158,12 @@ func (fd *FileDiffView) renderDiff() app.UI {
 					fd.OnCancelComment()
 				}
 			},
+			OnEditComment:    fd.OnEditComment,
+			OnDeleteComment:  fd.OnDeleteComment,
+			OnResolveComment: fd.OnResolveComment,
+			OnStartEdit:      fd.OnStartEdit,
+			OnCancelEdit:     fd.OnCancelEdit,
+			EditingCommentID: fd.EditingCommentID,
 		}
 	}
 }

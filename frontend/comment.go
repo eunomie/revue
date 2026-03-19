@@ -9,41 +9,56 @@ import (
 // InlineComment renders a comment attached to diff lines.
 type InlineComment struct {
 	app.Compo
-	Comment  models.Comment
-	Editing  bool
-	EditBody string
+	Comment models.Comment
+	Editing bool // managed by parent via EditingCommentID
 
-	OnSave    func(id, body string)
-	OnDelete  func(id string)
-	OnResolve func(id string)
+	OnSave      func(id, body string)
+	OnDelete    func(id string)
+	OnResolve   func(id string)
+	OnStartEdit func(id string)
+	OnCancelEdit func()
 }
 
 func (ic *InlineComment) Render() app.UI {
-	if ic.Comment.Resolved {
-		return ic.renderResolved()
-	}
-
 	if ic.Editing {
 		return ic.renderEditor()
 	}
 
-	return app.Div().Class("comment-inline").Body(
-		app.Div().Class("comment-header").Text(
-			"\U0001f4ac Comment",
+	resolvedClass := ""
+	if ic.Comment.Resolved {
+		resolvedClass = " comment-resolved"
+	}
+
+	return app.Div().Class("comment-inline"+resolvedClass).Body(
+		app.Div().Class("comment-header").Body(
+			app.Span().Text("\U0001f4ac "),
+			app.If(ic.Comment.Resolved, func() app.UI {
+				return app.Span().Class("comment-resolved-badge").Text("Resolved")
+			}),
 		),
 		app.Div().Class("comment-body").Text(ic.Comment.Body),
 		app.Div().Class("comment-actions").Body(
 			app.Button().Class("toolbar-btn").Text("Edit").
 				OnClick(func(ctx app.Context, e app.Event) {
-					ic.Editing = true
-					ic.EditBody = ic.Comment.Body
-				}),
-			app.Button().Class("toolbar-btn").Text("Resolve").
-				OnClick(func(ctx app.Context, e app.Event) {
-					if ic.OnResolve != nil {
-						ic.OnResolve(ic.Comment.ID)
+					if ic.OnStartEdit != nil {
+						ic.OnStartEdit(ic.Comment.ID)
 					}
 				}),
+			app.If(ic.Comment.Resolved, func() app.UI {
+				return app.Button().Class("toolbar-btn").Text("Unresolve").
+					OnClick(func(ctx app.Context, e app.Event) {
+						if ic.OnResolve != nil {
+							ic.OnResolve(ic.Comment.ID)
+						}
+					})
+			}).Else(func() app.UI {
+				return app.Button().Class("toolbar-btn").Text("Resolve").
+					OnClick(func(ctx app.Context, e app.Event) {
+						if ic.OnResolve != nil {
+							ic.OnResolve(ic.Comment.ID)
+						}
+					})
+			}),
 			app.Button().Class("toolbar-btn").Text("Delete").
 				OnClick(func(ctx app.Context, e app.Event) {
 					if ic.OnDelete != nil {
@@ -54,28 +69,16 @@ func (ic *InlineComment) Render() app.UI {
 	)
 }
 
-func (ic *InlineComment) renderResolved() app.UI {
-	return app.Span().
-		Class("comment-resolved-icon").
-		Title(ic.Comment.Body).
-		Text("\U0001f4ac\u2713").
-		OnClick(func(ctx app.Context, e app.Event) {
-			if ic.OnResolve != nil {
-				ic.OnResolve(ic.Comment.ID)
-			}
-		})
-}
-
 func (ic *InlineComment) renderEditor() app.UI {
 	return app.Div().Class("comment-inline").Body(
+		app.Div().Class("comment-header").Text("Edit comment"),
 		app.Textarea().
 			Class("comment-textarea").
 			ID("comment-edit-textarea").
-			Text(ic.EditBody),
+			Text(ic.Comment.Body),
 		app.Div().Class("comment-actions").Body(
 			app.Button().Class("toolbar-btn").Text("Save").
 				OnClick(func(ctx app.Context, e app.Event) {
-					// Read value from DOM at click time — component fields may be stale
 					ta := app.Window().Get("document").Call("getElementById", "comment-edit-textarea")
 					body := ""
 					if !ta.IsNull() && !ta.IsUndefined() {
@@ -84,11 +87,12 @@ func (ic *InlineComment) renderEditor() app.UI {
 					if ic.OnSave != nil && body != "" {
 						ic.OnSave(ic.Comment.ID, body)
 					}
-					ic.Editing = false
 				}),
 			app.Button().Class("toolbar-btn").Text("Cancel").
 				OnClick(func(ctx app.Context, e app.Event) {
-					ic.Editing = false
+					if ic.OnCancelEdit != nil {
+						ic.OnCancelEdit()
+					}
 				}),
 		),
 	)
@@ -117,9 +121,6 @@ func (ncf *NewCommentForm) Render() app.UI {
 		app.Div().Class("comment-actions").Body(
 			app.Button().Class("toolbar-btn").Text("Comment").
 				OnClick(func(ctx app.Context, e app.Event) {
-					// Read value from DOM at click time — the textarea value
-					// can't be stored in a component field because parent
-					// re-renders overwrite it with the initial empty value.
 					ta := app.Window().Get("document").Call("getElementById", "new-comment-textarea")
 					body := ""
 					if !ta.IsNull() && !ta.IsUndefined() {

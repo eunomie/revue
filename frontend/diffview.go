@@ -29,6 +29,12 @@ type DiffView struct {
 	OnLineClick      func(filePath string, lineNum int, snippet string)
 	OnAddComment     func(filePath string, startLine, endLine int, snippet, body string)
 	OnCancelComment  func()
+	OnEditComment    func(id, body string)
+	OnDeleteComment  func(id string)
+	OnResolveComment func(id string)
+	OnStartEdit      func(id string)
+	OnCancelEdit     func()
+	EditingCommentID string
 }
 
 func (dv *DiffView) Render() app.UI {
@@ -72,6 +78,12 @@ func (dv *DiffView) Render() app.UI {
 				OnLineClick:       dv.OnLineClick,
 				OnAddComment:      dv.OnAddComment,
 				OnCancelComment:   dv.OnCancelComment,
+				OnEditComment:     dv.OnEditComment,
+				OnDeleteComment:   dv.OnDeleteComment,
+				OnResolveComment:  dv.OnResolveComment,
+				OnStartEdit:       dv.OnStartEdit,
+				OnCancelEdit:      dv.OnCancelEdit,
+				EditingCommentID:  dv.EditingCommentID,
 			}
 		}),
 	)

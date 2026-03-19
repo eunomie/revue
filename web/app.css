@@ -418,23 +418,22 @@ body {
     background: var(--bg-editor);
 }
 
-/* Side-by-side */
-.side-by-side {
-    display: flex;
-    overflow-x: hidden;
+/* Side-by-side (CSS Grid for row alignment) */
+.sbs-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
 }
 
-.sbs-side {
-    flex: 1;
+.sbs-cell {
     min-width: 0;
     overflow-x: auto;
 }
 
-.sbs-side:first-child {
+.sbs-left {
     border-right: 1px solid var(--border);
 }
 
-.sbs-side .diff-line {
+.sbs-cell .diff-line {
     min-width: fit-content;
 }
 
@@ -476,10 +475,19 @@ body {
     margin-top: 6px;
 }
 
-.comment-resolved-icon {
-    cursor: pointer;
-    color: var(--color-add);
-    font-size: 12px;
+.comment-resolved {
+    opacity: 0.6;
+    border-left-color: var(--color-add);
+}
+
+.comment-resolved-badge {
+    background: var(--color-add);
+    color: var(--bg-editor);
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: bold;
+    margin-left: 4px;
 }
 
 .comment-textarea {

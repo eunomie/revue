@@ -21,9 +21,15 @@ type UnifiedDiff struct {
 	// form is open. We use a global index across all hunks (1-based, 0 = none).
 	ActiveCommentLine int
 
-	OnLineClick     func(lineIdx int)
-	OnAddComment    func(startLine, endLine int, snippet, body string)
-	OnCancelComment func()
+	OnLineClick      func(lineIdx int)
+	OnAddComment     func(startLine, endLine int, snippet, body string)
+	OnCancelComment  func()
+	OnEditComment    func(id, body string)
+	OnDeleteComment  func(id string)
+	OnResolveComment func(id string)
+	OnStartEdit      func(id string)
+	OnCancelEdit     func()
+	EditingCommentID string
 }
 
 func (ud *UnifiedDiff) Render() app.UI {
@@ -47,18 +53,46 @@ func (ud *UnifiedDiff) Render() app.UI {
 func (ud *UnifiedDiff) renderLineWithComment(line models.Line, idx int) app.UI {
 	elements := []app.UI{ud.renderLine(line, idx)}
 
+	lineNum := line.NewNum
+	if lineNum == 0 {
+		lineNum = line.OldNum
+	}
+
+	// Render existing comments on this line
+	for _, c := range ud.Comments {
+		if c.StartLine == lineNum {
+			comment := c
+			elements = append(elements, &InlineComment{
+				Comment: comment,
+				Editing: ud.EditingCommentID == comment.ID,
+				OnSave: func(id, body string) {
+					if ud.OnEditComment != nil {
+						ud.OnEditComment(id, body)
+					}
+				},
+				OnDelete: func(id string) {
+					if ud.OnDeleteComment != nil {
+						ud.OnDeleteComment(id)
+					}
+				},
+				OnResolve: func(id string) {
+					if ud.OnResolveComment != nil {
+						ud.OnResolveComment(id)
+					}
+				},
+				OnStartEdit:  ud.OnStartEdit,
+				OnCancelEdit: ud.OnCancelEdit,
+			})
+		}
+	}
+
 	// If this line has an active comment form, render it below
 	if ud.ActiveCommentLine > 0 && idx == ud.ActiveCommentLine {
-		// Use the actual git line number for the comment metadata
-		commentLineNum := line.NewNum
-		if commentLineNum == 0 {
-			commentLineNum = line.OldNum
-		}
 		snippet := line.Content
 		elements = append(elements, &NewCommentForm{
 			FilePath:  ud.FilePath,
-			StartLine: commentLineNum,
-			EndLine:   commentLineNum,
+			StartLine: lineNum,
+			EndLine:   lineNum,
 			Snippet:   snippet,
 			OnSubmit: func(filePath string, startLine, endLine int, snippetVal, body string) {
 				if ud.OnAddComment != nil {
