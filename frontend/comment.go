@@ -29,7 +29,7 @@ func (ic *InlineComment) Render() app.UI {
 
 	return app.Div().Class("comment-inline").Body(
 		app.Div().Class("comment-header").Text(
-			"💬 Comment",
+			"\U0001f4ac Comment",
 		),
 		app.Div().Class("comment-body").Text(ic.Comment.Body),
 		app.Div().Class("comment-actions").Body(
@@ -58,9 +58,8 @@ func (ic *InlineComment) renderResolved() app.UI {
 	return app.Span().
 		Class("comment-resolved-icon").
 		Title(ic.Comment.Body).
-		Text("💬✓").
+		Text("\U0001f4ac\u2713").
 		OnClick(func(ctx app.Context, e app.Event) {
-			// Expand on click — unresolve
 			if ic.OnResolve != nil {
 				ic.OnResolve(ic.Comment.ID)
 			}
@@ -71,15 +70,19 @@ func (ic *InlineComment) renderEditor() app.UI {
 	return app.Div().Class("comment-inline").Body(
 		app.Textarea().
 			Class("comment-textarea").
-			Text(ic.EditBody).
-			OnInput(func(ctx app.Context, e app.Event) {
-				ic.EditBody = ctx.JSSrc().Get("value").String()
-			}),
+			ID("comment-edit-textarea").
+			Text(ic.EditBody),
 		app.Div().Class("comment-actions").Body(
 			app.Button().Class("toolbar-btn").Text("Save").
 				OnClick(func(ctx app.Context, e app.Event) {
-					if ic.OnSave != nil {
-						ic.OnSave(ic.Comment.ID, ic.EditBody)
+					// Read value from DOM at click time — component fields may be stale
+					ta := app.Window().Get("document").Call("getElementById", "comment-edit-textarea")
+					body := ""
+					if !ta.IsNull() && !ta.IsUndefined() {
+						body = ta.Get("value").String()
+					}
+					if ic.OnSave != nil && body != "" {
+						ic.OnSave(ic.Comment.ID, body)
 					}
 					ic.Editing = false
 				}),
@@ -98,7 +101,6 @@ type NewCommentForm struct {
 	StartLine int
 	EndLine   int
 	Snippet   string
-	Body      string
 
 	OnSubmit func(filePath string, startLine, endLine int, snippet, body string)
 	OnCancel func()
@@ -109,16 +111,22 @@ func (ncf *NewCommentForm) Render() app.UI {
 		app.Div().Class("comment-header").Text("New comment"),
 		app.Textarea().
 			Class("comment-textarea").
+			ID("new-comment-textarea").
 			Placeholder("Write a comment...").
-			AutoFocus(true).
-			OnInput(func(ctx app.Context, e app.Event) {
-				ncf.Body = ctx.JSSrc().Get("value").String()
-			}),
+			AutoFocus(true),
 		app.Div().Class("comment-actions").Body(
 			app.Button().Class("toolbar-btn").Text("Comment").
 				OnClick(func(ctx app.Context, e app.Event) {
-					if ncf.OnSubmit != nil && ncf.Body != "" {
-						ncf.OnSubmit(ncf.FilePath, ncf.StartLine, ncf.EndLine, ncf.Snippet, ncf.Body)
+					// Read value from DOM at click time — the textarea value
+					// can't be stored in a component field because parent
+					// re-renders overwrite it with the initial empty value.
+					ta := app.Window().Get("document").Call("getElementById", "new-comment-textarea")
+					body := ""
+					if !ta.IsNull() && !ta.IsUndefined() {
+						body = ta.Get("value").String()
+					}
+					if ncf.OnSubmit != nil && body != "" {
+						ncf.OnSubmit(ncf.FilePath, ncf.StartLine, ncf.EndLine, ncf.Snippet, body)
 					}
 				}),
 			app.Button().Class("toolbar-btn").Text("Cancel").
