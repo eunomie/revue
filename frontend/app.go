@@ -52,17 +52,23 @@ func (a *App) OnMount(ctx app.Context) {
 	a.codeFontSize = FontSizeSmall
 	a.theme = initTheme()
 
-	// Register global keyboard handler
-	app.Window().Get("document").Call("addEventListener", "keydown", app.FuncOf(func(this app.Value, args []app.Value) any {
-		e := args[0]
-		// Don't handle shortcuts when typing in an input/textarea
-		tag := e.Get("target").Get("tagName").String()
-		if tag == "INPUT" || tag == "TEXTAREA" {
+	// Global keyboard shortcut listener.
+	// We capture ctx from OnMount and use ctx.Dispatch(nil) to flag re-renders.
+	// State is mutated directly, then Dispatch(nil) triggers the re-render.
+	mountCtx := ctx
+	app.Window().Get("document").Call("addEventListener", "keydown",
+		app.FuncOf(func(this app.Value, args []app.Value) any {
+			e := args[0]
+			tag := e.Get("target").Get("tagName").String()
+			if tag == "INPUT" || tag == "TEXTAREA" {
+				return nil
+			}
+			if a.onGlobalKeyDown(e) {
+				mountCtx.Dispatch(nil) // flag component for re-render
+			}
 			return nil
-		}
-		a.handleKeydown(ctx, e)
-		return nil
-	}))
+		}),
+	)
 
 	ctx.Async(func() {
 		a.fetchSummary(ctx)
@@ -208,127 +214,50 @@ func (a *App) addComment(filePath string, startLine, endLine int, snippet, body 
 	a.commentFormLine = 0
 }
 
-func (a *App) handleKeydown(ctx app.Context, e app.Value) {
+// onGlobalKeyDown handles keyboard shortcuts from the raw JS event listener.
+// Returns true if state was changed and a re-render is needed.
+func (a *App) onGlobalKeyDown(e app.Value) bool {
 	if a.summary == nil {
-		return
+		return false
 	}
+
 	key := e.Get("key").String()
+	shiftKey := e.Get("shiftKey").Bool()
 
-	ctx.Dispatch(func(ctx app.Context) {
-		switch key {
-		case "j": // Next file
-			a.jumpToFile(1)
-		case "k": // Previous file
-			a.jumpToFile(-1)
-		case "n": // Next unreviewed
-			a.jumpToNextUnreviewed()
-		case "x": // Toggle reviewed on focused file
-			a.toggleReviewedOnFocused()
-		case "e", "E": // Expand all / Collapse all
-			if e.Get("shiftKey").Bool() {
-				// Shift+E: collapse all
-				for _, f := range a.summary.Files {
-					a.collapsedFiles[f.Path] = true
-				}
-			} else {
-				// e: expand all
-				for _, f := range a.summary.Files {
-					a.collapsedFiles[f.Path] = false
-				}
+	switch key {
+	case "e":
+		if shiftKey {
+			for _, f := range a.summary.Files {
+				a.collapsedFiles[f.Path] = true
 			}
-			SaveCollapsedFiles(a.summary.RepoPath, a.summary.Branch, a.collapsedFiles)
-		case "u": // Unified mode
-			a.diffMode = DiffModeUnified
-		case "s": // Side-by-side mode
-			a.diffMode = DiffModeSplit
-		case "?": // Show help
-			a.showHelp = !a.showHelp
-		case "Escape":
-			a.showHelp = false
-			a.showSearch = false
-			a.commentFormFile = ""
-			a.commentFormLine = 0
-		case "/": // Open search
-			a.showSearch = !a.showSearch
-			if a.showSearch {
-				// Focus will be handled by the search component
-				e.Call("preventDefault")
+		} else {
+			for _, f := range a.summary.Files {
+				a.collapsedFiles[f.Path] = false
 			}
 		}
-	})
-}
-
-// jumpToFile scrolls to the next (direction=1) or previous (direction=-1) visible file
-func (a *App) jumpToFile(direction int) {
-	visibleFiles := SortFilesAsTree(a.summary.Files)
-	var visible []string
-	for _, f := range visibleFiles {
-		if a.visibleFiles[f.Path] {
-			visible = append(visible, f.Path)
-		}
-	}
-	if len(visible) == 0 {
-		return
-	}
-
-	// Find which file is currently in view (closest to top of diff area)
-	currentIdx := 0 // default to first
-	for i, path := range visible {
-		el := app.Window().Get("document").Call("getElementById", "file-"+path)
-		if !el.IsNull() && !el.IsUndefined() {
-			rect := el.Call("getBoundingClientRect")
-			if rect.Get("top").Float() >= -50 {
-				currentIdx = i
-				break
-			}
-		}
-	}
-
-	nextIdx := currentIdx + direction
-	if nextIdx < 0 {
-		nextIdx = 0
-	}
-	if nextIdx >= len(visible) {
-		nextIdx = len(visible) - 1
-	}
-
-	el := app.Window().Get("document").Call("getElementById", "file-"+visible[nextIdx])
-	if !el.IsNull() && !el.IsUndefined() {
-		el.Call("scrollIntoView", map[string]interface{}{"behavior": "smooth", "block": "start"})
-	}
-}
-
-func (a *App) jumpToNextUnreviewed() {
-	for _, f := range a.summary.Files {
-		if a.visibleFiles[f.Path] && !a.reviewedFiles[f.Path] {
-			el := app.Window().Get("document").Call("getElementById", "file-"+f.Path)
-			if !el.IsNull() && !el.IsUndefined() {
-				el.Call("scrollIntoView", map[string]interface{}{"behavior": "smooth", "block": "start"})
-			}
-			break
-		}
-	}
-}
-
-func (a *App) toggleReviewedOnFocused() {
-	visibleFiles := SortFilesAsTree(a.summary.Files)
-	for _, f := range visibleFiles {
-		if !a.visibleFiles[f.Path] {
-			continue
-		}
-		el := app.Window().Get("document").Call("getElementById", "file-"+f.Path)
-		if !el.IsNull() && !el.IsUndefined() {
-			rect := el.Call("getBoundingClientRect")
-			if rect.Get("top").Float() >= -50 && rect.Get("top").Float() < 200 {
-				a.reviewedFiles[f.Path] = !a.reviewedFiles[f.Path]
-				if a.reviewedFiles[f.Path] {
-					a.collapsedFiles[f.Path] = true
-				}
-				SaveReviewedFiles(a.summary.RepoPath, a.summary.Branch, a.reviewedFiles)
-				SaveCollapsedFiles(a.summary.RepoPath, a.summary.Branch, a.collapsedFiles)
-				break
-			}
-		}
+		SaveCollapsedFiles(a.summary.RepoPath, a.summary.Branch, a.collapsedFiles)
+		return true
+	case "u":
+		a.diffMode = DiffModeUnified
+		return true
+	case "s":
+		a.diffMode = DiffModeSplit
+		return true
+	case "?":
+		a.showHelp = !a.showHelp
+		return true
+	case "Escape":
+		a.showHelp = false
+		a.showSearch = false
+		a.commentFormFile = ""
+		a.commentFormLine = 0
+		return true
+	case "/":
+		e.Call("preventDefault")
+		a.showSearch = !a.showSearch
+		return true
+	default:
+		return false
 	}
 }
 
@@ -411,9 +340,6 @@ func (a *App) Render() app.UI {
 				app.Div().Class("help-modal").Body(
 					app.H2().Text("Keyboard Shortcuts"),
 					app.Div().Class("help-shortcuts").Body(
-						helpRow("j / k", "Next / Previous file"),
-						helpRow("n", "Jump to next unreviewed"),
-						helpRow("x", "Toggle reviewed on current file"),
 						helpRow("e / Shift+E", "Expand all / Collapse all"),
 						helpRow("u / s", "Unified / Side-by-side mode"),
 						helpRow("/", "Search within diff"),
