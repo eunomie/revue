@@ -43,13 +43,15 @@ func (s CodeFontSize) CSS() string {
 // Toolbar is the top toolbar component.
 type Toolbar struct {
 	app.Compo
-	Branch        string
-	Base          string
-	DiffMode      DiffMode
-	Theme         string
-	CodeFontSize  CodeFontSize
-	ReviewedCount int
-	TotalCount    int
+	Branch         string
+	Base           string
+	DiffMode       DiffMode
+	Theme          string
+	CodeFontSize   CodeFontSize
+	ReviewedCount  int
+	TotalCount     int
+	TotalAdditions int
+	TotalDeletions int
 
 	OnDiffModeChange    func(DiffMode)
 	OnThemeToggle       func()
@@ -74,6 +76,11 @@ func (t *Toolbar) Render() app.UI {
 				app.Strong().Text(t.Base),
 			),
 			app.Span().Class("review-progress").Text(fmt.Sprintf("%d/%d reviewed", t.ReviewedCount, t.TotalCount)),
+			app.Span().Class("toolbar-stats").Body(
+				app.Span().Style("color", "var(--color-add)").Text(fmt.Sprintf("+%d", t.TotalAdditions)),
+				app.Text(" "),
+				app.Span().Style("color", "var(--color-del)").Text(fmt.Sprintf("-%d", t.TotalDeletions)),
+			),
 		),
 		// Right: controls
 		app.Div().Class("toolbar-right").Body(

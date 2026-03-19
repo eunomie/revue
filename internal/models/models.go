@@ -55,6 +55,7 @@ type DiffFile struct {
 	Path    string `json:"path"`
 	Status  string `json:"status"`
 	OldPath string `json:"oldPath,omitempty"`
+	Binary  bool   `json:"binary,omitempty"`
 	Hunks   []Hunk `json:"hunks"`
 }
 

@@ -96,3 +96,28 @@ func (h *Handler) HandleFile(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, content)
 }
+
+// HandleFileRaw returns raw file bytes (for images and other binary content).
+// Query params: path (required), ref (required).
+func (h *Handler) HandleFileRaw(w http.ResponseWriter, r *http.Request) {
+	filePath := r.URL.Query().Get("path")
+	ref := r.URL.Query().Get("ref")
+	if filePath == "" || ref == "" {
+		writeError(w, "path and ref parameters are required", http.StatusBadRequest)
+		return
+	}
+	if !isValidFilePath(filePath) {
+		writeError(w, "invalid file path", http.StatusBadRequest)
+		return
+	}
+
+	content, err := git.GetFileContentRaw(r.Context(), h.repoDir, filePath, ref)
+	if err != nil {
+		writeError(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	contentType := http.DetectContentType(content)
+	w.Header().Set("Content-Type", contentType)
+	w.Write(content)
+}

@@ -27,6 +27,7 @@ Revue gives you that review UI locally. Mark files as reviewed, leave comments f
 - **Solarized Light + Darcula themes** — follows your system preference, with manual toggle
 - **Adjustable code font size** — S/M/L toggle in the toolbar
 - **Sticky file headers** — current file header stays pinned while scrolling
+- **Binary file support** — images displayed side-by-side, other binary files detected gracefully
 - **Docker support** — run in a container with mounted repos
 - **Stateless backend** — all review state lives in your browser
 
@@ -49,8 +50,12 @@ Revue gives you that review UI locally. Mark files as reviewed, leave comments f
 ### From source
 
 ```bash
-go install github.com/eunomie/revue@latest
+git clone https://github.com/eunomie/revue.git
+cd revue
+make install
 ```
+
+This builds the WASM frontend and installs the `revue` binary to your `$GOPATH/bin`.
 
 ### Docker
 
@@ -83,17 +88,21 @@ Then open [http://localhost:8080](http://localhost:8080).
 
 ### Docker
 
-```bash
-# Mount your repo and review
-docker run --rm -p 8080:8080 \
-  -v ./my-repo:/src/my-repo \
-  revue my-repo --base main
+The working directory inside the container is `/src`.
 
-# Mount multiple paths (e.g. for worktrees that reference the main clone)
+When using worktrees, the `.git` file inside a worktree contains an absolute path to the main repository's `.git` directory. You must mount the main repo at the **same absolute path** so git can resolve it.
+
+```bash
+# Simple: review a repository
 docker run --rm -p 8080:8080 \
-  -v ./dagger:/src/dagger \
-  -v ./dagger-worktrees/my-feature:/src/dagger-worktrees/my-feature \
-  revue dagger-worktrees/my-feature
+  -v /path/to/my-repo:/src \
+  revue --base main
+
+# Worktree: mount the main repo at its real path + the worktree as /src
+docker run --rm -p 8080:8080 \
+  -v /path/to/my-repo:/path/to/my-repo \
+  -v /path/to/worktrees/my-feature:/src \
+  revue --base main
 ```
 
 ### Keyboard shortcuts
@@ -127,9 +136,8 @@ Browser (WASM)                    Go Backend
 ## Development
 
 ```bash
-# Build
-go build -o revue .
-GOARCH=wasm GOOS=js go build -o web/app.wasm .
+# Build (WASM + server)
+make build
 
 # Run
 ./revue --base HEAD~5

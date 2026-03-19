@@ -361,12 +361,35 @@ func (a *App) Render() app.UI {
 		}
 	}
 
-	// Compute reviewed count
+	// Compute reviewed count and total stats
 	reviewedCount := 0
+	totalAdditions := 0
+	totalDeletions := 0
 	for _, f := range a.summary.Files {
 		if a.reviewedFiles[f.Path] {
 			reviewedCount++
 		}
+		totalAdditions += f.Additions
+		totalDeletions += f.Deletions
+	}
+
+	// Empty diff: branch is up to date with base
+	if len(a.summary.Files) == 0 {
+		return app.Div().Class("revue-app").Body(
+			&Toolbar{
+				Branch:        a.summary.Branch,
+				Base:          a.summary.Base,
+				DiffMode:      a.diffMode,
+				Theme:         a.theme,
+				CodeFontSize:  a.codeFontSize,
+				ReviewedCount: 0,
+				TotalCount:    0,
+			},
+			app.Div().Class("empty-diff").Body(
+				app.H2().Text("No changes"),
+				app.P().Text(fmt.Sprintf("Branch %s is up to date with %s.", a.summary.Branch, a.summary.Base)),
+			),
+		)
 	}
 
 	return app.Div().Class("revue-app").Body(
@@ -387,13 +410,15 @@ func (a *App) Render() app.UI {
 		}),
 		// Toolbar
 		&Toolbar{
-			Branch:        a.summary.Branch,
-			Base:          a.summary.Base,
-			DiffMode:      a.diffMode,
-			Theme:         a.theme,
-			CodeFontSize:  a.codeFontSize,
-			ReviewedCount: reviewedCount,
-			TotalCount:    len(a.summary.Files),
+			Branch:         a.summary.Branch,
+			Base:           a.summary.Base,
+			DiffMode:       a.diffMode,
+			Theme:          a.theme,
+			CodeFontSize:   a.codeFontSize,
+			ReviewedCount:  reviewedCount,
+			TotalCount:     len(a.summary.Files),
+			TotalAdditions: totalAdditions,
+			TotalDeletions: totalDeletions,
 			OnDiffModeChange: func(mode DiffMode) {
 				a.diffMode = mode
 			},

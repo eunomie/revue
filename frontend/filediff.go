@@ -2,6 +2,9 @@ package frontend
 
 import (
 	"fmt"
+	"net/url"
+	"path/filepath"
+	"strings"
 
 	"github.com/maxence-charriere/go-app/v10/pkg/app"
 
@@ -97,6 +100,8 @@ func (fd *FileDiffView) Render() app.UI {
 		// Content
 		app.If(fd.Loading, func() app.UI {
 			return app.P().Style("padding", "12px").Text("Loading diff...")
+		}).ElseIf(fd.Diff != nil && fd.Diff.Binary, func() app.UI {
+			return fd.renderBinary()
 		}).ElseIf(fd.Diff != nil, func() app.UI {
 			return fd.renderDiff()
 		}),
@@ -166,6 +171,42 @@ func (fd *FileDiffView) renderDiff() app.UI {
 			EditingCommentID: fd.EditingCommentID,
 		}
 	}
+}
+
+func (fd *FileDiffView) renderBinary() app.UI {
+	ext := strings.ToLower(filepath.Ext(fd.FileStat.Path))
+	isImage := ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".gif" || ext == ".svg" || ext == ".webp" || ext == ".ico"
+
+	if isImage {
+		return app.Div().Class("binary-diff").Body(
+			app.Div().Class("binary-diff-images").Body(
+				app.Div().Class("binary-diff-side").Body(
+					app.Div().Class("binary-diff-label").Text("Base"),
+					app.If(fd.FileStat.Status != "A", func() app.UI {
+						return app.Img().
+							Src("/api/file-raw?path="+url.QueryEscape(fd.FileStat.Path)+"&ref="+url.QueryEscape(fd.BaseName)).
+							Class("binary-diff-img")
+					}).Else(func() app.UI {
+						return app.P().Class("binary-diff-placeholder").Text("(new file)")
+					}),
+				),
+				app.Div().Class("binary-diff-side").Body(
+					app.Div().Class("binary-diff-label").Text("Head"),
+					app.If(fd.FileStat.Status != "D", func() app.UI {
+						return app.Img().
+							Src("/api/file-raw?path="+url.QueryEscape(fd.FileStat.Path)+"&ref=HEAD").
+							Class("binary-diff-img")
+					}).Else(func() app.UI {
+						return app.P().Class("binary-diff-placeholder").Text("(deleted)")
+					}),
+				),
+			),
+		)
+	}
+
+	return app.Div().Class("binary-diff").Body(
+		app.P().Class("binary-diff-message").Text("Binary file changed"),
+	)
 }
 
 func reviewedText(reviewed bool) string {

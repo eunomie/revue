@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"embed"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -15,6 +17,9 @@ import (
 	"github.com/eunomie/revue/internal/api"
 	"github.com/eunomie/revue/internal/git"
 )
+
+//go:embed web
+var webFS embed.FS
 
 func main() {
 	// go-app client routing — must be first, before any server-side logic.
@@ -58,25 +63,24 @@ func main() {
 	mux.HandleFunc("/api/summary", apiHandler.HandleSummary)
 	mux.HandleFunc("/api/diff", apiHandler.HandleDiff)
 	mux.HandleFunc("/api/file", apiHandler.HandleFile)
+	mux.HandleFunc("/api/file-raw", apiHandler.HandleFileRaw)
 
-	// go-app handler serves the WASM app
-	handler := &app.Handler{
+	// Serve embedded web assets (WASM + CSS)
+	webSub, _ := fs.Sub(webFS, "web")
+	mux.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.FS(webSub))))
+
+	// go-app handler serves the HTML shell
+	mux.Handle("/", &app.Handler{
 		Name:  "Revue",
 		Title: "Revue — Local Code Review",
 		Styles: []string{
 			"https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0",
 			"/web/app.css",
 		},
-	}
-	// If REVUE_RESOURCES_DIR is set, serve web resources from that directory
-	// (used in Docker where the working directory is /src for repo mounts)
-	if resDir := os.Getenv("REVUE_RESOURCES_DIR"); resDir != "" {
-		handler.Resources = app.LocalDir(resDir)
-	}
-	mux.Handle("/", handler)
+	})
 
-	addr := fmt.Sprintf(":%d", port)
-	fmt.Printf("Revue listening on http://localhost%s\n", addr)
+	addr := fmt.Sprintf("localhost:%d", port)
+	fmt.Printf("Revue listening on http://%s\n", addr)
 	fmt.Printf("Reviewing: %s\n", repoPath)
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatal(err)

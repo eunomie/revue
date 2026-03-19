@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -61,6 +62,14 @@ func ParseDiff(raw string) []models.DiffFile {
 		}
 		if strings.HasPrefix(line, "rename to ") {
 			current.Path = strings.TrimPrefix(line, "rename to ")
+			continue
+		}
+
+		// Detect binary files
+		if strings.HasPrefix(line, "Binary files") || strings.HasPrefix(line, "GIT binary patch") {
+			if current != nil {
+				current.Binary = true
+			}
 			continue
 		}
 
@@ -264,4 +273,11 @@ func GetFileContent(ctx context.Context, repoDir, filePath, ref string) (*models
 		Ref:     ref,
 		Content: content,
 	}, nil
+}
+
+// GetFileContentRaw returns the raw bytes of a file at a given ref.
+func GetFileContentRaw(ctx context.Context, repoDir, filePath, ref string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "git", "show", ref+":"+filePath)
+	cmd.Dir = repoDir
+	return cmd.Output()
 }
