@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/eunomie/revue/internal/models"
@@ -82,88 +83,140 @@ func TestSummaryHandler(t *testing.T) {
 	}
 }
 
-func TestDiffHandler(t *testing.T) {
+func TestCommitHandler(t *testing.T) {
 	dir := setupTestRepo(t)
 	h := NewHandler(dir, "main")
 
-	req := httptest.NewRequest(http.MethodGet, "/api/diff?file=feature.go", nil)
+	// Resolve the feature commit's SHA.
+	cmd := exec.Command("git", "rev-parse", "HEAD")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("rev-parse: %v", err)
+	}
+	sha := strings.TrimSpace(string(out))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/commit?sha="+sha, nil)
+	rec := httptest.NewRecorder()
+	h.HandleCommit(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var detail models.CommitDetail
+	if err := json.NewDecoder(rec.Body).Decode(&detail); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if detail.Subject == "" {
+		t.Error("expected a commit subject")
+	}
+	if len(detail.Files) == 0 {
+		t.Error("expected at least one file in the commit")
+	}
+}
+
+func TestCommitHandler_InvalidSHA(t *testing.T) {
+	dir := setupTestRepo(t)
+	h := NewHandler(dir, "main")
+	req := httptest.NewRequest(http.MethodGet, "/api/commit?sha=nope", nil)
+	rec := httptest.NewRecorder()
+	h.HandleCommit(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 for invalid sha, got %d", rec.Code)
+	}
+}
+
+func TestPatchHandler(t *testing.T) {
+	dir := setupTestRepo(t)
+	h := NewHandler(dir, "main")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/patch?file=feature.go", nil)
 	rec := httptest.NewRecorder()
 
-	h.HandleDiff(rec, req)
+	h.HandlePatch(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	var diff models.DiffFile
-	if err := json.NewDecoder(rec.Body).Decode(&diff); err != nil {
-		t.Fatalf("decode response: %v", err)
+	patch := rec.Body.String()
+	if !strings.Contains(patch, "diff --git") || !strings.Contains(patch, "feature.go") {
+		t.Errorf("expected unified diff for feature.go, got:\n%s", patch)
 	}
-
-	if diff.Path != "feature.go" {
-		t.Errorf("expected path 'feature.go', got %q", diff.Path)
-	}
-	if len(diff.Hunks) == 0 {
-		t.Error("expected at least one hunk")
+	if !strings.Contains(patch, "@@") {
+		t.Error("expected at least one hunk header")
 	}
 }
 
-func TestDiffHandler_MissingFile(t *testing.T) {
+func TestPatchHandler_MissingFile(t *testing.T) {
 	dir := setupTestRepo(t)
 	h := NewHandler(dir, "main")
 
-	req := httptest.NewRequest(http.MethodGet, "/api/diff", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/patch", nil)
 	rec := httptest.NewRecorder()
 
-	h.HandleDiff(rec, req)
+	h.HandlePatch(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d", rec.Code)
 	}
 }
 
-func TestFileHandler(t *testing.T) {
+func TestPatchHandler_PathTraversal(t *testing.T) {
 	dir := setupTestRepo(t)
 	h := NewHandler(dir, "main")
 
-	req := httptest.NewRequest(http.MethodGet, "/api/file?path=feature.go&ref=HEAD", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/patch?file=../../etc/passwd", nil)
+	rec := httptest.NewRecorder()
+	h.HandlePatch(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 for path traversal, got %d", rec.Code)
+	}
+}
+
+func TestPatchHandler_InvalidCommit(t *testing.T) {
+	dir := setupTestRepo(t)
+	h := NewHandler(dir, "main")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/patch?file=feature.go&commits=not-a-sha", nil)
+	rec := httptest.NewRecorder()
+	h.HandlePatch(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 for invalid commit SHA, got %d", rec.Code)
+	}
+}
+
+func TestFileRawHandler(t *testing.T) {
+	dir := setupTestRepo(t)
+	h := NewHandler(dir, "main")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/file-raw?path=feature.go&ref=HEAD", nil)
 	rec := httptest.NewRecorder()
 
-	h.HandleFile(rec, req)
+	h.HandleFileRaw(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-
-	var content models.FileContent
-	if err := json.NewDecoder(rec.Body).Decode(&content); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-
-	if content.Path != "feature.go" {
-		t.Errorf("expected path 'feature.go', got %q", content.Path)
-	}
-	if content.Content == "" {
+	if rec.Body.Len() == 0 {
 		t.Error("expected non-empty content")
 	}
 }
 
-func TestFileHandler_MissingParams(t *testing.T) {
+func TestFileRawHandler_MissingParams(t *testing.T) {
 	dir := setupTestRepo(t)
 	h := NewHandler(dir, "main")
 
-	// Missing ref
-	req := httptest.NewRequest(http.MethodGet, "/api/file?path=feature.go", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/file-raw?path=feature.go", nil)
 	rec := httptest.NewRecorder()
-	h.HandleFile(rec, req)
+	h.HandleFileRaw(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for missing ref, got %d", rec.Code)
 	}
 
-	// Missing path
-	req2 := httptest.NewRequest(http.MethodGet, "/api/file?ref=HEAD", nil)
+	req2 := httptest.NewRequest(http.MethodGet, "/api/file-raw?ref=HEAD", nil)
 	rec2 := httptest.NewRecorder()
-	h.HandleFile(rec2, req2)
+	h.HandleFileRaw(rec2, req2)
 	if rec2.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for missing path, got %d", rec2.Code)
 	}
