@@ -1,4 +1,8 @@
 .superpowers/
 revue
-web/app.wasm
 test-results/
+
+# Frontend
+ui/node_modules/
+ui/dist/*
+!ui/dist/.gitkeep
