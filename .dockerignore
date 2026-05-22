@@ -1,5 +1,6 @@
 revue
-web/app.wasm
 .git
 .superpowers
 docs
+ui/node_modules
+ui/dist

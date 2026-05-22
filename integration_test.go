@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/eunomie/revue/internal/api"
@@ -81,42 +82,28 @@ func TestIntegration_FullWorkflow(t *testing.T) {
 		t.Errorf("expected at least 2 changed files, got %d", len(summary.Files))
 	}
 
-	// 2. Get diff for a file
-	req = httptest.NewRequest(http.MethodGet, "/api/diff?file=src/auth.go", nil)
+	// 2. Get the raw patch for a file (fed to @pierre/diffs on the frontend)
+	req = httptest.NewRequest(http.MethodGet, "/api/patch?file=src/auth.go", nil)
 	w = httptest.NewRecorder()
-	h.HandleDiff(w, req)
+	h.HandlePatch(w, req)
 
 	if w.Code != 200 {
-		t.Fatalf("diff: expected 200, got %d: %s", w.Code, w.Body.String())
+		t.Fatalf("patch: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var diff models.DiffFile
-	if err := json.Unmarshal(w.Body.Bytes(), &diff); err != nil {
-		t.Fatalf("failed to parse diff: %v", err)
+	patch := w.Body.String()
+	if !strings.Contains(patch, "diff --git") || !strings.Contains(patch, "src/auth.go") {
+		t.Errorf("expected a unified diff for src/auth.go, got:\n%s", patch)
+	}
+	if !strings.Contains(patch, "@@") {
+		t.Error("expected at least one hunk header in the patch")
 	}
 
-	if diff.Path != "src/auth.go" {
-		t.Errorf("expected src/auth.go, got %s", diff.Path)
-	}
-	if len(diff.Hunks) == 0 {
-		t.Error("expected hunks in diff")
-	}
-
-	// 3. Get file content
-	req = httptest.NewRequest(http.MethodGet, "/api/file?path=src/auth.go&ref=HEAD", nil)
+	// 3. Path traversal is rejected
+	req = httptest.NewRequest(http.MethodGet, "/api/patch?file=../etc/passwd", nil)
 	w = httptest.NewRecorder()
-	h.HandleFile(w, req)
-
-	if w.Code != 200 {
-		t.Fatalf("file: expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var fc models.FileContent
-	if err := json.Unmarshal(w.Body.Bytes(), &fc); err != nil {
-		t.Fatalf("failed to parse file content: %v", err)
-	}
-
-	if fc.Content == "" {
-		t.Error("expected non-empty file content")
+	h.HandlePatch(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 for path traversal, got %d", w.Code)
 	}
 }

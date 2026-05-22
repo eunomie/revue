@@ -1,0 +1,417 @@
+:root {
+  --bg: #fdf6e3;
+  --bg-elev: #eee8d5;
+  --fg: #073642;
+  --fg-dim: #657b83;
+  --border: #d9d2bf;
+  --accent: #268bd2;
+  --accent-fg: #fff;
+  --danger: #dc322f;
+  --resolved: #859900;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+:root[data-theme='dark'] {
+  --bg: #1e1f22;
+  --bg-elev: #2b2d31;
+  --fg: #e6e6e6;
+  --fg-dim: #9aa0a6;
+  --border: #3a3d42;
+  --accent: #4ea1f7;
+  --accent-fg: #0b0c0e;
+  --danger: #f07178;
+  --resolved: #9ece6a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ── Toolbar ─────────────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 14px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+
+.toolbar .brand {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.5px;
+}
+
+.toolbar .branch-info {
+  font-size: 13px;
+  color: var(--fg-dim);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.toolbar .branch-info code {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: var(--fg);
+  font-size: 12px;
+}
+
+.adds {
+  color: var(--resolved);
+}
+.dels {
+  color: var(--danger);
+}
+
+.toolbar .spacer {
+  flex: 1;
+}
+
+.toolbar .control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.btn {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.btn:hover {
+  border-color: var(--accent);
+}
+.btn.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}
+.btn.danger {
+  color: var(--danger);
+}
+.btn.ghost {
+  background: transparent;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.seg button {
+  font: inherit;
+  font-size: 13px;
+  border: 0;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.seg button.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* ── Body split ──────────────────────────────────────────── */
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar {
+  flex: 0 0 300px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-elev);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar .tree-host {
+  flex: 1;
+  min-height: 0;
+}
+
+.diff-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  min-width: 0;
+}
+
+.file-card {
+  margin-bottom: 22px;
+  /* Leaves room for the sticky commit block when jumping to a file. */
+  scroll-margin-top: var(--file-scroll-margin, 12px);
+}
+
+.file-card .loading,
+.file-card .error,
+.empty {
+  color: var(--fg-dim);
+  font-size: 13px;
+  padding: 10px 0;
+}
+.file-card .error {
+  color: var(--danger);
+}
+
+.empty {
+  padding: 40px;
+  text-align: center;
+}
+
+/* ── Comment thread (rendered inside the diff annotation slot) ── */
+.comment-thread {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 4px 8px 4px 48px;
+  padding: 8px 10px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.comment {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.comment:last-of-type {
+  border-bottom: 0;
+}
+.comment.resolved {
+  opacity: 0.6;
+}
+
+.comment-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  margin-bottom: 4px;
+}
+.comment-meta .resolved-tag {
+  color: var(--resolved);
+  font-weight: 600;
+}
+.comment-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+.comment-actions button {
+  font: inherit;
+  font-size: 11px;
+  background: none;
+  border: 0;
+  color: var(--fg-dim);
+  cursor: pointer;
+  padding: 0;
+}
+.comment-actions button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.comment-body :is(p, ul, ol, pre) {
+  margin: 4px 0;
+}
+.comment-body pre {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px 8px;
+  overflow-x: auto;
+}
+.comment-body code {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+}
+.comment-form textarea {
+  font: inherit;
+  font-size: 13px;
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.comment-form .row {
+  display: flex;
+  gap: 6px;
+}
+
+/* ── Toolbar: search + reviewed progress ─────────────────── */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.search input {
+  font: inherit;
+  font-size: 13px;
+  width: 200px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.search-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.search-nav .count {
+  font-size: 12px;
+  color: var(--fg-dim);
+  min-width: 34px;
+  text-align: center;
+}
+
+.reviewed-progress {
+  font-size: 12px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+}
+
+/* ── Collapse chevron in a file diff header ──────────────── */
+.collapse-toggle {
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg-dim);
+  cursor: pointer;
+  border-radius: 6px;
+}
+.collapse-toggle:hover {
+  color: var(--accent);
+  background: var(--bg);
+}
+
+/* ── Viewed checkbox in a file diff header ───────────────── */
+.viewed-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  color: var(--fg-dim);
+  cursor: pointer;
+  user-select: none;
+}
+.viewed-toggle.on {
+  color: var(--resolved);
+  font-weight: 600;
+}
+.viewed-toggle input {
+  cursor: pointer;
+}
+
+/* ── Commit-by-commit message block (sticky, always visible) ─ */
+.commit-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.commit-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.commit-pos {
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+.commit-subject {
+  margin: 4px 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.commit-header .commit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--fg-dim);
+  margin: 0;
+}
+.commit-header .commit-meta code {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: var(--fg);
+}
+.commit-body {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--fg);
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
