@@ -1,4 +1,4 @@
-import type { CommitDetail } from '../api';
+import { isPseudoCommit, STAGED_SHA, type CommitDetail } from '../api';
 
 interface Props {
   commit: CommitDetail;
@@ -9,7 +9,8 @@ interface Props {
 }
 
 export function CommitHeader({ commit, index, total, onPrev, onNext }: Props) {
-  const date = commit.date ? new Date(commit.date).toLocaleString() : '';
+  const pseudo = isPseudoCommit(commit.sha);
+  const date = !pseudo && commit.date ? new Date(commit.date).toLocaleString() : '';
   const additions = commit.files.reduce((n, f) => n + f.additions, 0);
   const deletions = commit.files.reduce((n, f) => n + f.deletions, 0);
   return (
@@ -27,8 +28,12 @@ export function CommitHeader({ commit, index, total, onPrev, onNext }: Props) {
       </div>
       <h2 className="commit-subject">{commit.subject}</h2>
       <div className="commit-meta">
-        <code>{commit.short}</code>
-        <span>{commit.author}</span>
+        {pseudo ? (
+          <span className="commit-pill">{commit.sha === STAGED_SHA ? 'Staged' : 'Working tree'}</span>
+        ) : (
+          <code>{commit.short}</code>
+        )}
+        {!pseudo && <span>{commit.author}</span>}
         {date && <span>· {date}</span>}
         <span>
           · {commit.files.length} file{commit.files.length === 1 ? '' : 's'}{' '}

@@ -15,6 +15,13 @@ export interface Commit {
   author: string;
 }
 
+export const STAGED_SHA = ':staged:';
+export const WORKTREE_SHA = ':worktree:';
+
+export function isPseudoCommit(sha: string): boolean {
+  return sha === STAGED_SHA || sha === WORKTREE_SHA;
+}
+
 export interface Summary {
   repoPath: string;
   branch: string;
@@ -66,6 +73,8 @@ export function gitStatusForTree(
       return 'deleted';
     case 'R':
       return 'renamed';
+    case '?':
+      return 'untracked';
     default:
       return 'modified';
   }
