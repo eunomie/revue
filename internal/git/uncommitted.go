@@ -118,18 +118,3 @@ func PseudoCommitDetail(ctx context.Context, repoDir, sha string) (*models.Commi
 	}
 	return detail, nil
 }
-
-// untrackedFileStats lists untracked, non-ignored files as additions with
-// status "?". (Temporary home; a later task moves this into filestats.go.)
-func untrackedFileStats(ctx context.Context, repoDir string) ([]models.FileStat, error) {
-	others, err := RunLines(ctx, repoDir, "ls-files", "--others", "--exclude-standard")
-	if err != nil {
-		return nil, err
-	}
-	var stats []models.FileStat
-	for _, path := range others {
-		adds, dels := untrackedLineCounts(ctx, repoDir, path)
-		stats = append(stats, models.FileStat{Path: path, Status: "?", Additions: adds, Deletions: dels})
-	}
-	return stats, nil
-}

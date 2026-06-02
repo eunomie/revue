@@ -80,3 +80,32 @@ func TestListFileStats(t *testing.T) {
 		t.Errorf("missing expected files: %v", paths)
 	}
 }
+
+func TestListFileStats_IncludesUncommitted(t *testing.T) {
+	dir := setupRepoWithFiles(t)
+	// Unstaged modification + untracked file on top of the committed feature diff.
+	if err := os.WriteFile(filepath.Join(dir, "existing.go"), []byte("package main\n\nfunc Existing() { _ = 2 }\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "untracked.go"), []byte("package main\n\n// new\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := ListFileStats(context.Background(), dir, "main")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	got := map[string]string{}
+	for _, s := range stats {
+		got[s.Path] = s.Status
+	}
+	// Committed: new.go (A). Aggregate base->worktree: existing.go still M.
+	if got["new.go"] != "A" {
+		t.Errorf("expected new.go A, got %q", got["new.go"])
+	}
+	if got["existing.go"] != "M" {
+		t.Errorf("expected existing.go M, got %q", got["existing.go"])
+	}
+	if got["untracked.go"] != "?" {
+		t.Errorf("expected untracked.go \"?\", got %q", got["untracked.go"])
+	}
+}

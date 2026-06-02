@@ -3,7 +3,7 @@ package models
 // FileStat represents a changed file in the summary.
 type FileStat struct {
 	Path      string `json:"path"`
-	Status    string `json:"status"` // "M", "A", "D", "R"
+	Status    string `json:"status"` // "M", "A", "D", "R", "?" (untracked)
 	Additions int    `json:"additions"`
 	Deletions int    `json:"deletions"`
 	OldPath   string `json:"oldPath,omitempty"` // for renames

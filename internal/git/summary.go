@@ -7,17 +7,30 @@ import (
 	"github.com/eunomie/revue/internal/models"
 )
 
-// ListFileStats returns per-file stats for changes between base and HEAD.
+// ListFileStats returns per-file stats for the aggregate change set: from the
+// merge-base of base and HEAD all the way to the current working tree
+// (committed + staged + unstaged), plus untracked files. This is the "full"
+// review view.
 func ListFileStats(ctx context.Context, repoDir, base string) ([]models.FileStat, error) {
-	statusLines, err := RunLines(ctx, repoDir, "diff", "--name-status", base+"...HEAD")
+	baseSHA, err := Run(ctx, repoDir, "merge-base", base, "HEAD")
 	if err != nil {
 		return nil, err
 	}
-	numLines, err := RunLines(ctx, repoDir, "diff", "--numstat", base+"...HEAD")
+	baseSHA = strings.TrimSpace(baseSHA)
+	statusLines, err := RunLines(ctx, repoDir, "diff", "--name-status", baseSHA)
 	if err != nil {
 		return nil, err
 	}
-	return parseFileStats(statusLines, numLines), nil
+	numLines, err := RunLines(ctx, repoDir, "diff", "--numstat", baseSHA)
+	if err != nil {
+		return nil, err
+	}
+	stats := parseFileStats(statusLines, numLines)
+	untracked, err := untrackedFileStats(ctx, repoDir)
+	if err != nil {
+		return nil, err
+	}
+	return append(stats, untracked...), nil
 }
 
 // extractNewPath handles git's rename path format.
