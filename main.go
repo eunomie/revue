@@ -3,18 +3,25 @@ package main
 import (
 	"context"
 	"embed"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/eunomie/revue/internal/api"
 	"github.com/eunomie/revue/internal/git"
 )
+
+// defaultPort is used when --port is not provided. If it is already in use, the
+// server falls back to a random free port.
+const defaultPort = 8080
 
 // uiFS holds the built frontend (Vite output). Run `make ui` to populate it.
 //
@@ -27,8 +34,17 @@ func main() {
 		port       int
 	)
 	flag.StringVar(&baseBranch, "base", "", "Base branch for diff (auto-detected if not set)")
-	flag.IntVar(&port, "port", 8080, "Port for the web server")
+	flag.IntVar(&port, "port", defaultPort, "Port for the web server (falls back to a random free port if busy)")
 	flag.Parse()
+
+	// Track whether the user explicitly set --port: if not, we are allowed to
+	// fall back to a random port when the default is already taken.
+	portSet := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "port" {
+			portSet = true
+		}
+	})
 
 	repoPath := "."
 	if flag.NArg() > 0 {
@@ -63,12 +79,33 @@ func main() {
 	}
 	mux.Handle("/", spaHandler(dist))
 
-	addr := fmt.Sprintf("localhost:%d", port)
-	fmt.Printf("Revue listening on http://%s\n", addr)
+	listener, err := listen(port, portSet)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
+	}
+
+	actualPort := listener.Addr().(*net.TCPAddr).Port
+	fmt.Printf("Revue listening on http://localhost:%d\n", actualPort)
 	fmt.Printf("Reviewing: %s (base: %s)\n", repoPath, baseBranch)
-	if err := http.ListenAndServe(addr, mux); err != nil {
+	if err := http.Serve(listener, mux); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// listen binds the web server to all interfaces on the given port. When the
+// port was not set explicitly and the default port is already in use, it falls
+// back to a random free port chosen by the OS.
+func listen(port int, portSet bool) (net.Listener, error) {
+	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err == nil {
+		return ln, nil
+	}
+	if portSet || !errors.Is(err, syscall.EADDRINUSE) {
+		return nil, err
+	}
+	fmt.Fprintf(os.Stderr, "port %d is in use, falling back to a random free port\n", port)
+	return net.Listen("tcp", ":0")
 }
 
 // spaHandler serves static files from the embedded build, falling back to
