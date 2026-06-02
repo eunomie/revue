@@ -11,6 +11,9 @@ import (
 // commit (the diff of that commit against its parent). Used by commit-by-commit
 // review mode.
 func GetCommitDetail(ctx context.Context, repoDir, sha string) (*models.CommitDetail, error) {
+	if IsPseudo(sha) {
+		return PseudoCommitDetail(ctx, repoDir, sha)
+	}
 	// %h short, %an author, %aI ISO date, %s subject, %b body — NUL-separated.
 	out, err := Run(ctx, repoDir, "show", "-s", "--format=%h%x00%an%x00%aI%x00%s%x00%b", sha)
 	if err != nil {
