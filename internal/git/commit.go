@@ -2,7 +2,6 @@ package git
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"github.com/eunomie/revue/internal/models"
@@ -50,47 +49,9 @@ func listCommitFiles(ctx context.Context, repoDir, sha string) ([]models.FileSta
 	if err != nil {
 		return nil, err
 	}
-	statusMap := make(map[string]string)
-	renameMap := make(map[string]string)
-	for _, line := range statusLines {
-		fields := strings.Split(line, "\t")
-		if len(fields) < 2 {
-			continue
-		}
-		status := fields[0]
-		if strings.HasPrefix(status, "R") && len(fields) >= 3 {
-			statusMap[fields[2]] = "R"
-			renameMap[fields[2]] = fields[1]
-		} else {
-			statusMap[fields[1]] = status[:1]
-		}
-	}
-
 	numLines, err := RunLines(ctx, repoDir, "diff-tree", "--no-commit-id", "--numstat", "-r", sha)
 	if err != nil {
 		return nil, err
 	}
-
-	var stats []models.FileStat
-	for _, line := range numLines {
-		fields := strings.Split(line, "\t")
-		if len(fields) < 3 {
-			continue
-		}
-		path := fields[2]
-		if strings.Contains(path, " => ") {
-			path = extractNewPath(path)
-		}
-		adds, _ := strconv.Atoi(fields[0])
-		dels, _ := strconv.Atoi(fields[1])
-		stat := models.FileStat{Path: path, Status: statusMap[path], Additions: adds, Deletions: dels}
-		if old, ok := renameMap[path]; ok {
-			stat.OldPath = old
-		}
-		if stat.Status == "" {
-			stat.Status = "M"
-		}
-		stats = append(stats, stat)
-	}
-	return stats, nil
+	return parseFileStats(statusLines, numLines), nil
 }
