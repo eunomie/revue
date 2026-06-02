@@ -125,6 +125,11 @@ revue/
   and that commit's file list; the tree and diffs narrow to those files and
   patches are fetched with `commits=<sha>`. `CommitHeader` is sticky with
   Prev/Next nav. Commits are ordered oldest-first for navigation.
+  Two synthetic pseudo-commits — `Staged` (`:staged:`, `git diff --cached`) and
+  `Working tree` (`:worktree:`, `git diff` + untracked) — are appended as the
+  final steps when uncommitted changes exist; the full view's range likewise
+  extends from the merge-base to the working tree, and untracked files carry a
+  `"?"` status.
 - **File order**: the diff list and the tree share the same order via
   `fileOrder.ts`, which replicates the tree's path-store natural sort
   (directories first, plain `<` on lowercased segments with numeric tokens — not

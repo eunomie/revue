@@ -34,7 +34,9 @@ else sees them.
 - **Commit-by-commit review** — toggle between the full diff and stepping
   through commits one at a time. Each commit shows a formatted, sticky message
   header with Prev/Next navigation, and the tree + diffs narrow to just that
-  commit's changes.
+  commit's changes. Staged and working-tree changes (including untracked files)
+  appear as synthetic final steps, so you can review everything — committed and
+  uncommitted — without leaving revue.
 - **Diff stats** — total files and additions/deletions shown in the header, and
   per commit in commit-by-commit mode
 - **Inline comments** — hover the gutter and click **+** to comment on any line;
