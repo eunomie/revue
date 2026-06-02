@@ -46,7 +46,7 @@ func parseCommits(r *http.Request) ([]string, bool) {
 	}
 	shas := strings.Split(raw, ",")
 	for _, sha := range shas {
-		if !shaRe.MatchString(sha) {
+		if !shaRe.MatchString(sha) && !git.IsPseudo(sha) {
 			return nil, false
 		}
 	}
@@ -67,7 +67,7 @@ func (h *Handler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 // Query param: sha (required).
 func (h *Handler) HandleCommit(w http.ResponseWriter, r *http.Request) {
 	sha := r.URL.Query().Get("sha")
-	if !shaRe.MatchString(sha) {
+	if !shaRe.MatchString(sha) && !git.IsPseudo(sha) {
 		writeError(w, "valid sha parameter is required", http.StatusBadRequest)
 		return
 	}

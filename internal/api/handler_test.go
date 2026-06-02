@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/eunomie/revue/internal/git"
 	"github.com/eunomie/revue/internal/models"
 )
 
@@ -219,5 +220,60 @@ func TestFileRawHandler_MissingParams(t *testing.T) {
 	h.HandleFileRaw(rec2, req2)
 	if rec2.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for missing path, got %d", rec2.Code)
+	}
+}
+
+func TestCommitHandler_StagedSentinel(t *testing.T) {
+	dir := setupTestRepo(t)
+	// Stage a modification so there is staged content.
+	if err := os.WriteFile(filepath.Join(dir, "feature.go"), []byte("package main\n\nfunc Feature() { _ = 1 }\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitInDir(t, dir, "add", "feature.go")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/commit?sha="+git.StagedSHA, nil)
+	rec := httptest.NewRecorder()
+	NewHandler(dir, "main").HandleCommit(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for staged sentinel, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var detail models.CommitDetail
+	if err := json.NewDecoder(rec.Body).Decode(&detail); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if detail.Subject != "Staged changes" {
+		t.Errorf("expected 'Staged changes', got %q", detail.Subject)
+	}
+}
+
+func TestPatchHandler_StagedSentinel(t *testing.T) {
+	dir := setupTestRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, "feature.go"), []byte("package main\n\nfunc Feature() { _ = 1 }\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitInDir(t, dir, "add", "feature.go")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/patch?file=feature.go&commits="+git.StagedSHA, nil)
+	rec := httptest.NewRecorder()
+	NewHandler(dir, "main").HandlePatch(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "feature.go") {
+		t.Errorf("expected staged diff for feature.go, got:\n%s", rec.Body.String())
+	}
+}
+
+// gitInDir runs a git command in dir for test setup.
+func gitInDir(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Environ(),
+		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@test.com",
+		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@test.com",
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v failed: %v\n%s", args, err, out)
 	}
 }
