@@ -33,22 +33,37 @@ func main() {
 		baseBranch string
 		port       int
 	)
-	flag.StringVar(&baseBranch, "base", "", "Base branch for diff (auto-detected if not set)")
-	flag.IntVar(&port, "port", defaultPort, "Port for the web server (falls back to a random free port if busy)")
-	flag.Parse()
+	flags := flag.NewFlagSet("revue", flag.ExitOnError)
+	flags.StringVar(&baseBranch, "base", "", "Base branch for diff (auto-detected if not set)")
+	flags.IntVar(&port, "port", defaultPort, "Port for the web server (falls back to a random free port if busy)")
+
+	// The stdlib flag parser stops at the first non-flag argument, which would
+	// make flags placed after the repo path (e.g. `revue . --base main`) be
+	// silently ignored. Collect positional args and resume parsing after each
+	// one so flags work regardless of position.
+	var rest []string
+	for args := os.Args[1:]; ; {
+		flags.Parse(args)
+		args = flags.Args()
+		if len(args) == 0 {
+			break
+		}
+		rest = append(rest, args[0])
+		args = args[1:]
+	}
 
 	// Track whether the user explicitly set --port: if not, we are allowed to
 	// fall back to a random port when the default is already taken.
 	portSet := false
-	flag.Visit(func(f *flag.Flag) {
+	flags.Visit(func(f *flag.Flag) {
 		if f.Name == "port" {
 			portSet = true
 		}
 	})
 
 	repoPath := "."
-	if flag.NArg() > 0 {
-		repoPath = flag.Arg(0)
+	if len(rest) > 0 {
+		repoPath = rest[0]
 	}
 	repoPath, err := filepath.Abs(repoPath)
 	if err != nil {
