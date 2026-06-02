@@ -78,6 +78,22 @@ func BuildSummary(ctx context.Context, repoDir, base string) (*models.Summary, e
 		return nil, err
 	}
 
+	// Prepend uncommitted-state pseudo-commits (newest-first: worktree leads,
+	// then staged) so that after the UI reverses to oldest-first they become
+	// the final review steps on top of HEAD. Only present when non-empty.
+	var pseudo []models.Commit
+	if has, err := HasWorktree(ctx, repoDir); err != nil {
+		return nil, err
+	} else if has {
+		pseudo = append(pseudo, models.Commit{SHA: WorktreeSHA, Short: "working", Subject: "Working tree changes"})
+	}
+	if has, err := HasStaged(ctx, repoDir); err != nil {
+		return nil, err
+	} else if has {
+		pseudo = append(pseudo, models.Commit{SHA: StagedSHA, Short: "staged", Subject: "Staged changes"})
+	}
+	commits = append(pseudo, commits...)
+
 	files, err := ListFileStats(ctx, repoDir, base)
 	if err != nil {
 		return nil, err

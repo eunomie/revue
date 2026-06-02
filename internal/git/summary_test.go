@@ -81,6 +81,37 @@ func TestListFileStats(t *testing.T) {
 	}
 }
 
+func TestBuildSummary_PseudoCommits(t *testing.T) {
+	dir := dirtyRepo(t) // defined in uncommitted_test.go (same package)
+	summary, err := BuildSummary(context.Background(), dir, "main")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(summary.Commits) < 2 {
+		t.Fatalf("expected >= 2 commits incl. pseudo, got %d", len(summary.Commits))
+	}
+	// Newest-first: worktree leads, then staged, then the real commit(s).
+	if summary.Commits[0].SHA != WorktreeSHA {
+		t.Errorf("expected Commits[0] = worktree sentinel, got %q", summary.Commits[0].SHA)
+	}
+	if summary.Commits[1].SHA != StagedSHA {
+		t.Errorf("expected Commits[1] = staged sentinel, got %q", summary.Commits[1].SHA)
+	}
+}
+
+func TestBuildSummary_CleanTreeNoPseudo(t *testing.T) {
+	dir := setupRepoWithFiles(t) // clean worktree
+	summary, err := BuildSummary(context.Background(), dir, "main")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, c := range summary.Commits {
+		if IsPseudo(c.SHA) {
+			t.Fatalf("clean tree must have no pseudo-commits, got %q", c.SHA)
+		}
+	}
+}
+
 func TestListFileStats_IncludesUncommitted(t *testing.T) {
 	dir := setupRepoWithFiles(t)
 	// Unstaged modification + untracked file on top of the committed feature diff.
