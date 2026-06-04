@@ -19,6 +19,7 @@ interface Props {
   matchIndex: number;
   onPrevMatch(): void;
   onNextMatch(): void;
+  onOpenTree(): void;
 }
 
 export function Toolbar({
@@ -40,9 +41,18 @@ export function Toolbar({
   matchIndex,
   onPrevMatch,
   onNextMatch,
+  onOpenTree,
 }: Props) {
   return (
     <div className="toolbar">
+      <button
+        className="btn ghost tree-toggle"
+        onClick={onOpenTree}
+        title="Show file tree"
+        aria-label="Show file tree"
+      >
+        ☰
+      </button>
       <span className="brand">Revue</span>
       <span className="branch-info">
         <code>{summary.branch}</code>

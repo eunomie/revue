@@ -75,6 +75,9 @@ export function App() {
   const [search, setSearch] = useState('');
   const [matchIndex, setMatchIndex] = useState(0);
 
+  // Mobile file-tree drawer (no effect on desktop, where the sidebar is fixed).
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   // ── Load summary, apply theme ──────────────────────────────
   useEffect(() => {
     fetchSummary().then(setSummary).catch((e) => setLoadError(String(e)));
@@ -299,6 +302,7 @@ export function App() {
   );
 
   const scrollToFile = useCallback((path: string) => {
+    setDrawerOpen(false);
     document
       .querySelector(`[data-file="${CSS.escape(path)}"]`)
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -345,6 +349,7 @@ export function App() {
       matchIndex={matchIndex}
       onPrevMatch={() => stepMatch(-1)}
       onNextMatch={() => stepMatch(1)}
+      onOpenTree={() => setDrawerOpen(true)}
     />
   );
 
@@ -361,11 +366,15 @@ export function App() {
     <div className="app">
       {toolbar}
       <div className="body">
-        <aside className="sidebar">
+        <aside className={`sidebar${drawerOpen ? ' open' : ''}`}>
           <div className="tree-host">
             <FileTreePane files={activeFiles} treeStyles={treeStyles} onSelect={scrollToFile} />
           </div>
         </aside>
+        <div
+          className={`sidebar-backdrop${drawerOpen ? ' open' : ''}`}
+          onClick={() => setDrawerOpen(false)}
+        />
         <main className="diff-scroll">
           {inCommitMode &&
             (commitDetail ? (

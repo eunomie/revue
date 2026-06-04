@@ -163,6 +163,13 @@ body {
   min-height: 0;
 }
 
+/* Mobile-only chrome: the drawer toggle and its backdrop are hidden on desktop,
+   where the sidebar is always an in-flow column. */
+.tree-toggle,
+.sidebar-backdrop {
+  display: none;
+}
+
 .diff-scroll {
   flex: 1;
   overflow-y: auto;
@@ -426,4 +433,78 @@ body {
   letter-spacing: 0.03em;
   background: var(--accent-soft, rgba(120, 120, 120, 0.18));
   color: var(--accent, inherit);
+}
+
+/* ── Mobile (≤768px) ─────────────────────────────────────────
+   Everything below only applies on narrow screens; the desktop
+   layout above is untouched. The fixed sidebar becomes a slide-in
+   left drawer, the diff goes full width, and the toolbar wraps. */
+@media (max-width: 768px) {
+  /* dvh keeps the bottom of the app above mobile browser chrome. */
+  .app {
+    height: 100dvh;
+  }
+
+  /* Toolbar wraps onto as many rows as needed; nothing is hidden. */
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 8px 10px;
+  }
+  .toolbar .spacer {
+    display: none;
+  }
+  .toolbar .branch-info {
+    font-size: 12px;
+    min-width: 0;
+  }
+  .tree-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+    padding: 5px 9px;
+  }
+  /* Search grows to fill its row when it wraps. */
+  .search {
+    flex: 1 1 160px;
+  }
+  .search input {
+    width: 100%;
+    flex: 1;
+  }
+
+  /* Sidebar → slide-in left drawer over a dimmed backdrop. */
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 80vw;
+    max-width: 320px;
+    flex: none;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    z-index: 50;
+    box-shadow: 2px 0 14px rgba(0, 0, 0, 0.35);
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .sidebar-backdrop.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.45);
+  }
+
+  /* Diff takes the full width with tighter padding. */
+  .diff-scroll {
+    padding: 10px;
+  }
+
+  /* Comment threads were indented for the desktop gutter; pull them in. */
+  .comment-thread {
+    margin-left: 8px;
+  }
 }
